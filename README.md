@@ -4,6 +4,8 @@ Vite + Three.js 的原创 3D 街机篮球游戏（3v3）：**强 Q 版球员 + �
 
 ![桌面实机](docs/screenshots/02-live-desktop.png)
 
+**在线试玩：** https://bounce.funkygod.vip
+
 | 手机竖屏 390×844 | 横屏 844×390 | 单文件版 |
 | --- | --- | --- |
 | ![竖屏](docs/screenshots/03-live-mobile-390x844.png) | ![横屏](docs/screenshots/04-live-landscape-844x390.png) | ![单文件版](docs/screenshots/05-singlefile-mobile.png) |
