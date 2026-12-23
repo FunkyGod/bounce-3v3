@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>arenaProps 独立测试 / 预览</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #070b10;
+        overflow: hidden;
+      }
+      canvas {
+        display: block;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/node_modules/three/build/three.module.js",
+          "three/examples/jsm/": "/node_modules/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <script type="module">
+      import * as THREE from 'three';
+      import { loadArenaProps, ARENA_MODELS, QUALITY_PROPS, PROP_KEYS, DEFAULT_LAYOUT } from '/src/arenaProps.js';
+
+      const params = new URLSearchParams(location.search);
+      const view = params.get('view') || 'all';
+      const quality = params.get('quality') || 'high';
+      const info = { view, quality, errors: [] };
+      window.addEventListener('error', (e) => info.errors.push(String(e.message)));
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(1);
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      document.body.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b1118);
+      scene.add(new THREE.HemisphereLight(0xcfe2ff, 0x4a3626, 0.9));
+      const key = new THREE.DirectionalLight(0xfff1dc, 2.2);
+      key.position.set(4, 10, 8);
+      scene.add(key);
+
+      // 地面网格，便于看清朝向/落地
+      const grid = new THREE.GridHelper(24, 24, 0x2c3a4a, 0x1a2430);
+      grid.position.y = 0;
+      scene.add(grid);
+
+      const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.05, 200);
+      const group = await loadArenaProps(scene, quality);
+      info.loaded = !!group;
+      info.modelUrls = ARENA_MODELS;
+
+      if (group) {
+        group.update(0.4);
+        let meshes = 0;
+        let tris = 0;
+        const names = [];
+        group.traverse((o) => {
+          if (o.isMesh) {
+            meshes++;
+            const g = o.geometry;
+            tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
+            names.push(o.name || '(unnamed)');
+          }
+        });
+        info.meshes = meshes;
+        info.tris = Math.round(tris);
+        info.meshNames = names;
+        info.staticDrawables = group.userData.props ? group.userData.props.children.length : 0;
+        const ref = group.userData.referee;
+        if (ref) {
+          let rt = 0;
+          let rn = 0;
+          ref.root.traverse((o) => {
+            if (o.isMesh) {
+              rn++;
+              const g = o.geometry;
+              rt += (g.index ? g.index.count : g.attributes.position.count) / 3;
+            }
+          });
+          const b = new THREE.Box3().setFromObject(ref.root);
+          info.referee = {
+            meshes: rn,
+            tris: Math.round(rt),
+            height: +(b.max.y - b.min.y).toFixed(3),
+            joints: ['waist', 'torso', 'head', 'armL', 'armR', 'legL', 'legR'].filter((k) => ref[k]),
+          };
+          // 摆一个明显姿势，验证关节原点正确
+          ref.armR.rotation.x = -1.15;
+          ref.armL.rotation.x = 0.35;
+          ref.head.rotation.y = 0.25;
+        }
+        info.visibleProps = QUALITY_PROPS[quality] || null;
+        info.propKeys = PROP_KEYS;
+        info.layout = DEFAULT_LAYOUT;
+
+        if (view === 'props') {
+          camera.fov = 28;
+          camera.position.set(-2.5, 3.4, 9.2);
+          camera.lookAt(-2.5, 0.45, 0);
+          camera.updateProjectionMatrix();
+        } else if (view === 'referee') {
+          camera.fov = 26;
+          const r = ref.root;
+          camera.position.set(r.position.x + 1.9, 1.35, r.position.z - 3.6);
+          camera.lookAt(r.position.x, 0.82, r.position.z);
+          camera.updateProjectionMatrix();
+        } else {
+          camera.position.set(0, 6.2, 20);
+          camera.lookAt(0, 0.5, 8.2);
+        }
+      }
+
+      renderer.render(scene, camera);
+      window.__arenaInfo = info;
+      window.__arenaGroup = group;
+      window.__arenaScene = scene;
+    </script>
+  </body>
+</html>

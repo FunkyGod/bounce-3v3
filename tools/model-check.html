@@ -1,0 +1,37 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>model check</title></head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+const out = { ok: false };
+try {
+  const loader = new GLTFLoader();
+  const gltf = await loader.loadAsync('/models/player_base.glb');
+  const meshes = [];
+  let tris = 0;
+  gltf.scene.traverse((o) => {
+    if (o.isMesh) {
+      const g = o.geometry;
+      const n = g.index ? g.index.count / 3 : g.attributes.position.count / 3;
+      tris += n;
+      meshes.push({ name: o.name, tris: Math.round(n), mat: o.material && o.material.name });
+    }
+  });
+  const box = new THREE.Box3().setFromObject(gltf.scene);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  out.ok = true;
+  out.meshCount = meshes.length;
+  out.tris = Math.round(tris);
+  out.materials = [...new Set(meshes.map((m) => m.mat))];
+  out.names = meshes.map((m) => m.name);
+  out.bboxMin = box.min.toArray().map((v) => +v.toFixed(3));
+  out.bboxMax = box.max.toArray().map((v) => +v.toFixed(3));
+  out.size = size.toArray().map((v) => +v.toFixed(3));
+} catch (e) {
+  out.error = String(e);
+}
+window.__result = out;
+</script>
+</body></html>

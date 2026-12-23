@@ -1,0 +1,23 @@
+{
+  "name": "cindy-bounce-3d",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "BOUNCE — 3v3 街机 3D 篮球（Three.js）",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "smoke": "node tools/smoke.mjs",
+    "build:single": "vite build --mode single",
+    "preview:single": "vite preview --outDir dist-single --host 0.0.0.0 --port 4181"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "vite": "^6.0.0",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}
