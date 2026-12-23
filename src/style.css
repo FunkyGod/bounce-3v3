@@ -583,8 +583,31 @@ body.q-low #vignette {
   border: 2px solid rgba(255, 255, 255, 0.34);
   pointer-events: auto;
   touch-action: none;
+  cursor: grab;
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
+}
+#joystick:active {
+  cursor: grabbing;
+}
+.joy-key-tip {
+  position: absolute;
+  left: 50%;
+  bottom: 7px;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.36);
+  color: #dbe8fb;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+body.touch .joy-key-tip {
+  display: none;
 }
 #knob {
   position: absolute;
@@ -618,16 +641,38 @@ body.q-low #vignette {
   font-weight: 800;
   letter-spacing: 0.05em;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 2px;
   pointer-events: auto;
   touch-action: none;
+  cursor: pointer;
   border: 1.5px solid rgba(255, 255, 255, 0.36);
   background: rgba(12, 20, 34, 0.72);
   transition: transform 0.06s ease, filter 0.06s ease;
   padding: 0;
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
+}
+.key-tip {
+  display: block;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.30);
+  color: #ffe7a3;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.tbtn.big .key-tip {
+  font-size: 11px;
+}
+body.touch .key-tip {
+  display: none;
 }
 .tbtn.big {
   width: 92px;

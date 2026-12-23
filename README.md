@@ -6,6 +6,8 @@ Vite + Three.js 的原创 3D 街机篮球游戏（3v3）：**强 Q 版球员 + �
 
 **在线试玩：** https://bounce.funkygod.vip
 
+PC 端开局后同样显示可点击的屏幕操作按钮：左侧移动摇杆（WASD / 方向键），右侧冲刺（Shift）、传球（E / K，防守时切人 E / K / F）、投篮（空格 / J，防守时抢断）；移动端只显示按钮与文字，不显示键盘键位提示。
+
 | 手机竖屏 390×844 | 横屏 844×390 | 单文件版 |
 | --- | --- | --- |
 | ![竖屏](docs/screenshots/03-live-mobile-390x844.png) | ![横屏](docs/screenshots/04-live-landscape-844x390.png) | ![单文件版](docs/screenshots/05-singlefile-mobile.png) |

@@ -69,18 +69,23 @@
         <button id="btn-pause" class="icon-btn hidden" title="暂停" aria-label="暂停">⏸</button>
       </div>
 
-      <!-- 手机触控：虚拟摇杆 + 按钮 -->
+      <!-- 操作按钮：移动端触控，PC 端同样显示可用按钮并标注键位 -->
       <div id="touch-ui" class="hidden">
         <div id="joystick" aria-label="移动摇杆">
           <div id="knob"></div>
+          <span class="joy-key-tip" aria-hidden="true">WASD / 方向键</span>
         </div>
         <div id="touch-buttons">
           <div class="tb-col">
-            <button id="btn-sprint" class="tbtn small" aria-label="冲刺">冲刺</button>
-            <button id="btn-pass" class="tbtn small" aria-label="传球">传球</button>
+            <button id="btn-sprint" class="tbtn small" aria-label="冲刺" title="冲刺（Shift）">
+              <span class="tbtn-label">冲刺</span><span class="key-tip" aria-hidden="true">Shift</span>
+            </button>
+            <button id="btn-pass" class="tbtn small" aria-label="传球" title="传球（E / K）；防守时切人（F）">
+              <span id="pass-label">传球</span><span id="tip-pass" class="key-tip" aria-hidden="true">E / K</span>
+            </button>
           </div>
-          <button id="btn-shoot" class="tbtn big" aria-label="投篮">
-            <span id="shoot-label">投篮</span>
+          <button id="btn-shoot" class="tbtn big" aria-label="投篮" title="投篮（空格 / J）">
+            <span id="shoot-label">投篮</span><span id="tip-shoot" class="key-tip" aria-hidden="true">空格 / J</span>
           </button>
         </div>
       </div>
@@ -122,11 +127,11 @@
           <div class="controls-grid">
             <div>
               <div class="cg-head">移动</div>
-              <div class="cg-body"><kbd>WASD</kbd> / 摇杆</div>
+              <div class="cg-body"><kbd>WASD</kbd> / <kbd>方向键</kbd> / 摇杆</div>
             </div>
             <div>
               <div class="cg-head">投篮 · 抢断</div>
-              <div class="cg-body">按住蓄力，绿区松手；防守时变抢断</div>
+              <div class="cg-body"><kbd>空格</kbd> / <kbd>J</kbd> 按住蓄力，绿区松手；防守时变抢断</div>
             </div>
             <div>
               <div class="cg-head">传球 / 切人</div>

@@ -100,7 +100,8 @@ fs.writeFileSync(path.join(DIST, 'index.html'), html);
 fs.copyFileSync(path.join(ROOT, 'src/xhs-icon.svg'), path.join(DIST, 'icon.svg'));
 
 /* 5. 打包 zip（根目录直接是 index.html） */
-const zipPath = path.join(RELEASE, 'bounce-3v3-1.0.0.zip');
+const pkgVersion = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || '1.0.0';
+const zipPath = path.join(RELEASE, `bounce-3v3-${pkgVersion}.zip`);
 const py = spawnSync(
   'python',
   [

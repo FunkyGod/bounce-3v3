@@ -61,8 +61,8 @@ export class Input {
   }
 
   /* ---------------- 触控界面 ---------------- */
-  attachTouch({ joystick, knob, shootBtn, passBtn, sprintBtn }) {
-    this.isTouch = true;
+  attachTouch({ joystick, knob, shootBtn, passBtn, sprintBtn, isTouchDevice = false }) {
+    this.isTouch = !!isTouchDevice;
     const R = () => Math.min(joystick.clientWidth * 0.34, 46);
     let joyRect = null;
 

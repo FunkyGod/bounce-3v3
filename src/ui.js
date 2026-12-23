@@ -40,6 +40,9 @@ export class UI {
       btnShoot: $('btn-shoot'),
       shootLabel: $('shoot-label'),
       btnPass: $('btn-pass'),
+      passLabel: $('pass-label'),
+      tipPass: $('tip-pass'),
+      tipShoot: $('tip-shoot'),
       btnSprint: $('btn-sprint'),
       overlayTitle: $('overlay-title'),
       overlayPause: $('overlay-pause'),
@@ -147,16 +150,16 @@ export class UI {
     const fine = !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
     this.isTouch =
       coarse || (!fine && (('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0));
-    if (this.isTouch) {
-      document.body.classList.add('touch');
-      input.attachTouch({
-        joystick: el.joystick,
-        knob: el.knob,
-        shootBtn: el.btnShoot,
-        passBtn: el.btnPass,
-        sprintBtn: el.btnSprint,
-      });
-    }
+    document.body.classList.toggle('touch', this.isTouch);
+    // 操作按钮 pc/移动端都常驻可用；移动端隐藏键位提示，PC 端在按钮上显示对应键盘按键
+    input.attachTouch({
+      joystick: el.joystick,
+      knob: el.knob,
+      shootBtn: el.btnShoot,
+      passBtn: el.btnPass,
+      sprintBtn: el.btnSprint,
+      isTouchDevice: this.isTouch,
+    });
 
     this._bindQuality(audio);
   }
@@ -194,7 +197,7 @@ export class UI {
   }
 
   setTouchVisible(v) {
-    this.el.touchUI.classList.toggle('hidden', !(v && this.isTouch));
+    this.el.touchUI.classList.toggle('hidden', !v);
   }
 
   setPauseButtonVisible(v) {
@@ -447,9 +450,14 @@ export class UI {
     const text = m === 'steal' ? '抢断' : '投篮';
     this.el.shootLabel.textContent = text;
     b.setAttribute('aria-label', text);
+    b.setAttribute('title', m === 'steal' ? '抢断（空格 / J）' : '投篮（空格 / J）');
+    if (this.el.tipShoot) this.el.tipShoot.textContent = '空格 / J';
     const passText = m === 'steal' ? '切人' : '传球';
-    this.el.btnPass.textContent = passText;
+    if (this.el.passLabel) this.el.passLabel.textContent = passText;
+    else this.el.btnPass.textContent = passText;
     this.el.btnPass.setAttribute('aria-label', passText);
+    this.el.btnPass.setAttribute('title', m === 'steal' ? '切人（F / E / K）' : '传球（E / K）');
+    if (this.el.tipPass) this.el.tipPass.textContent = m === 'steal' ? 'E / K / F' : 'E / K';
     this.el.btnPass.classList.remove('dim');
   }
 }

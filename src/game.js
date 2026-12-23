@@ -492,7 +492,7 @@ export class Game {
   /* ================================================================== */
   // 双态口径：仅 live 且 HOU 持球 → 抢断；其余（球飞行/死球/节间/暂停/标题/终场）一律 投篮
   _refreshShootMode() {
-    if (!this.ui.isTouch || !this.ui.setShootMode) return;
+    if (!this.ui.setShootMode) return;
     const b = this.ball;
     const oppHold =
       this.phase === 'live' &&

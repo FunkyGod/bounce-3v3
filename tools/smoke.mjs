@@ -700,17 +700,29 @@ async function suiteViews(browser, url) {
         return ok(`live, clock=${st.clock}, overlays=[${st.overlays.join(',')}]`, { state: st });
       });
 
-      await runCheck('views', `${pre}.hud`, 'HUD 与触控层可见性', async () => {
+      await runCheck('views', `${pre}.hud`, 'HUD 与操作按钮可见性', async () => {
         const st = await getState(page);
         if (!st.hudVisible) return bad('HUD 不可见');
+        if (!st.touchVisible) return bad('开局后操作按钮/触控层不可见');
         if (vp.touch) {
           const isTouch = await page.evaluate(() => ({ ui: !!window.__game.ui?.isTouch, body: document.body.classList.contains('touch') }));
           if (!isTouch.ui || !isTouch.body) return bad(`触屏设备未启用触控模式：${JSON.stringify(isTouch)}`);
-          if (!st.touchVisible) return bad('触控层 #touch-ui 在开局后不可见');
-          return ok('HUD + touch-ui 可见');
+          const tipsHidden = await page.evaluate(() => Array.from(document.querySelectorAll('#touch-ui .key-tip, #touch-ui .joy-key-tip')).every((e) => getComputedStyle(e).display === 'none'));
+          if (!tipsHidden) return bad('移动端不应显示键盘键位提示');
+          return ok('HUD + touch-ui 可见，移动端隐藏键位提示');
         }
-        if (st.touchVisible) return bad('桌面视口不应显示触控层');
-        return ok('HUD 可见，触控层隐藏');
+        const info = await page.evaluate(() => ({
+          bodyTouch: document.body.classList.contains('touch'),
+          tips: Array.from(document.querySelectorAll('#touch-ui .key-tip, #touch-ui .joy-key-tip')).map((e) => ({
+            text: (e.textContent || '').trim(),
+            visible: getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 1,
+          })),
+        }));
+        if (info.bodyTouch) return bad('桌面视口不应启用 touch 样式');
+        const need = ['WASD / 方向键', 'Shift', 'E / K', '空格 / J'];
+        const missing = need.filter((t) => !info.tips.some((k) => k.visible && k.text.includes(t)));
+        if (missing.length) return bad('桌面键盘键位提示缺失/不可见：' + missing.join(','), info);
+        return ok('HUD + 操作按钮可见，键位=' + info.tips.map((k) => k.text).join(' | '));
       });
 
       await runCheck('views', `${pre}.clock`, '比赛时钟递减', async () => {
@@ -1020,6 +1032,97 @@ async function suiteKeyboard(browser, url) {
       return pass
         ? ok(`sawPass=${sawPass} 接球人 #${heldByMate.num}，ctrl 已切换=${ctrlIsHolder}`)
         : bad(`sawPass=${sawPass} heldByMate=${JSON.stringify(heldByMate)} ctrl=${after && after.ctrl ? '#' + after.ctrl.num : 'null'} ball=${after && after.ball ? after.ball.state : 'n/a'}`, { sawPass, heldByMate, after });
+    });
+
+    await runCheck('keyboard', 'kbd.screen-controls', 'PC 屏幕操作按钮：键位提示齐全，鼠标可摇杆/投篮/传球/冲刺', async () => {
+      await resetLive(page, { px: -4.6, pz: 0, clock: 35, far: true });
+      await sleep(100);
+      const tips = await page.evaluate(() => Array.from(document.querySelectorAll('#touch-ui .key-tip, #touch-ui .joy-key-tip')).map((e) => ({
+        t: (e.textContent || '').trim(),
+        vis: getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 1,
+      })));
+      const need = ['WASD / 方向键', 'Shift', 'E / K', '空格 / J'];
+      const miss = need.filter((t) => !tips.some((x) => x.vis && x.t.includes(t)));
+      if (miss.length) return bad('键位提示缺失/不可见：' + miss.join(','));
+      // 1) 鼠标拖动左侧摇杆
+      const j = await ctl.center('#joystick');
+      const b0 = await getState(page);
+      await page.mouse.move(j.x, j.y);
+      await page.mouse.down();
+      await page.mouse.move(j.x + 38, j.y, { steps: 4 });
+      await sleep(350);
+      const js = await getState(page);
+      await page.mouse.up();
+      await sleep(100);
+      const joyOk = !!(js.input && js.input.joy && js.input.joy.x > 0.5 && js.ctrl && Math.abs(js.ctrl.x - b0.ctrl.x) > 0.3);
+      // 2) 鼠标按住右侧投篮按钮蓄力并松手出手
+      await resetLive(page, { px: -4.6, pz: 0, clock: 35, far: true });
+      await sleep(100);
+      const before = await getState(page);
+      const s = await ctl.center('#btn-shoot');
+      await page.mouse.move(s.x, s.y);
+      await page.mouse.down();
+      let charging = false, maxCharge = 0;
+      const t0 = Date.now();
+      while (Date.now() - t0 < 1800) {
+        await sleep(70);
+        const st = await getState(page);
+        if (st.ctrl && st.ctrl.charging) charging = true;
+        if (st.ctrl) maxCharge = Math.max(maxCharge, st.ctrl.charge);
+        if (charging && maxCharge >= 0.18) break;
+      }
+      await page.mouse.up();
+      let sawShot = false, after = null;
+      const t1 = Date.now();
+      while (Date.now() - t1 < 3000) {
+        await sleep(70);
+        after = await getState(page);
+        if (after.ball && after.ball.state === 'shot') sawShot = true;
+        if (after.stats && after.stats.BOS.fga > before.stats.BOS.fga && (sawShot || (after.ball && after.ball.state !== 'held'))) break;
+      }
+      const fgaDelta = ((after && after.stats ? after.stats.BOS.fga : 0) - before.stats.BOS.fga);
+      const shotOk = charging && fgaDelta >= 1;
+      // 3) 鼠标点击传球按钮
+      await resetLive(page, { px: -2, pz: 0, clock: 35, far: true });
+      await page.evaluate(() => {
+        const g = window.__game;
+        const mates = (g.teams.BOS || []).filter((p) => p !== g.ctrl);
+        if (mates[0] && mates[0].pos) mates[0].pos.set(1.5, 0, 3);
+        if (mates[1] && mates[1].pos) mates[1].pos.set(1.5, 0, -3);
+        for (const m of mates) if (m && m.vel) m.vel.set(0, 0, 0);
+        if (g.ball && g.ctrl && typeof g.ball.attach === 'function') g.ball.attach(g.ctrl);
+      });
+      await sleep(80);
+      const bp = await ctl.center('#btn-pass');
+      await page.mouse.move(bp.x, bp.y);
+      await page.mouse.down();
+      await sleep(60);
+      await page.mouse.up();
+      let sawPass = false, held = false;
+      const t2 = Date.now();
+      while (Date.now() - t2 < 3000) {
+        await sleep(60);
+        const st = await getState(page);
+        if (st.ball && st.ball.state === 'pass') sawPass = true;
+        if (st.ball && st.ball.state === 'held' && st.ball.holder && st.ball.holder.team === 'BOS' && st.ctrl && st.ball.holder.num === st.ctrl.num) { held = true; break; }
+      }
+      const passOk = sawPass && held;
+      // 4) 鼠标按住/松开冲刺按钮
+      await resetLive(page, { px: -5, pz: 0, clock: 35, far: true });
+      await sleep(80);
+      const sp = await ctl.center('#btn-sprint');
+      await page.mouse.move(sp.x, sp.y);
+      await page.mouse.down();
+      await sleep(150);
+      const sprintOn = await page.evaluate(() => !!window.__game.input.touchSprint);
+      await page.mouse.up();
+      await sleep(80);
+      const sprintOff = await page.evaluate(() => !!window.__game.input.touchSprint);
+      const sprintOk = sprintOn && !sprintOff;
+      const pass = joyOk && shotOk && passOk && sprintOk;
+      return pass
+        ? ok(`键位=${tips.map((x) => x.t).join('|')} joy=${joyOk} shot=${shotOk}(fga+${fgaDelta}) pass=${passOk} sprint=${sprintOn}/${sprintOff}`)
+        : bad(`joy=${joyOk} shot=${shotOk}(charging=${charging} fga+${fgaDelta}) pass=${passOk}(saw=${sawPass} held=${held}) sprint=${sprintOn}/${sprintOff}`);
     });
 
     await runCheck('keyboard', 'kbd.diag', '键盘阶段无报错', async () => {
