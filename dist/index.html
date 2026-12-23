@@ -14,9 +14,9 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23F2701C'/%3E%3Cpath d='M2 32h60M32 2v60M10 12c12 10 32 10 44 0M10 52c12-10 32-10 44 0' stroke='%23241000' stroke-width='3.5' fill='none'/%3E%3C/svg%3E"
     />
-    <title>BOUNCE · 3V3 街机篮球</title>
-    <script type="module" crossorigin src="/assets/index-Bt8bZX4l.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-D_KtpK7X.css">
+    <title>BOUNCE · 3V3 街机篮球</title>
+    <script type="module" crossorigin src="/assets/index-BLRYwMZY.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-uMmvsCt4.css">
   </head>
   <body>
     <div id="app">
@@ -25,13 +25,13 @@
         <div id="vignette"></div>
         <div id="fx-layer"></div>
 
-        <!-- 底部记分牌（扁平：HOU 蓝左 / BOS 红右） -->
+        <!-- 底部记分牌（扁平：FOX 蓝左 / PNE 红右） -->
         <div id="hud" class="hidden">
           <div class="scoreboard">
             <div class="team-block hou" id="blk-hou">
               <div class="tb-inner">
                 <span class="shield" data-team="HOU"></span>
-                <span class="abbr">HOU</span>
+                <span class="abbr">FOX</span>
                 <span class="score-box"><span class="score" id="score-hou">0</span></span>
               </div>
             </div>
@@ -45,7 +45,7 @@
             <div class="team-block bos" id="blk-bos">
               <div class="tb-inner">
                 <span class="score-box"><span class="score" id="score-bos">0</span></span>
-                <span class="abbr">BOS</span>
+                <span class="abbr">PNE</span>
                 <span class="shield" data-team="BOS"></span>
               </div>
             </div>
@@ -96,7 +96,7 @@
               <div class="logo-sub">3V3 ARCADE HOOPS</div>
             </div>
           </div>
-          <p class="tagline">控制绿军 <b>33 号</b>，在波士顿主场打爆红色 HOU！</p>
+          <p class="tagline">控制松林 <b>11 号</b>，在主场打爆赤岩火狐！</p>
 
           <div class="diff-row">
             <span class="diff-label">难度</span>
@@ -130,13 +130,13 @@
               <div class="cg-body">按住蓄力，绿区松手；防守时变抢断</div>
             </div>
             <div>
-              <div class="cg-head">传球 · 冲刺</div>
-              <div class="cg-body"><kbd>K</kbd> 传球 / <kbd>Shift</kbd> 冲刺</div>
+              <div class="cg-head">传球 / 切人</div>
+              <div class="cg-body"><kbd>E</kbd>/<kbd>K</kbd> 传球 / <kbd>F</kbd> 切人 / <kbd>Shift</kbd> 冲刺</div>
             </div>
           </div>
 
           <div class="title-foot">
-            <span>灵感来自 <i>NBA Bounce</i> · Three.js 程序化生成</span>
+            <span>原创 3D 街机篮球 · Three.js 程序化生成</span>
             <span id="record-text">战绩 0 胜 0 负</span>
           </div>
         </div>
@@ -146,7 +146,7 @@
       <div id="overlay-pause" class="overlay hidden">
         <div class="menu-card narrow">
           <h2 class="menu-title">暂停</h2>
-          <div class="pause-score" id="pause-score">BOS 0 : 0 HOU</div>
+          <div class="pause-score" id="pause-score">PNE 0 : 0 FOX</div>
           <button id="btn-resume" class="cta">继续比赛</button>
 
           <div class="quality-row pause-quality">
@@ -171,7 +171,7 @@
       <div id="overlay-break" class="overlay hidden soft">
         <div class="break-card">
           <div class="break-title" id="break-title">第 1 节结束</div>
-          <div class="break-score" id="break-score">BOS 0 : 0 HOU</div>
+          <div class="break-score" id="break-score">PNE 0 : 0 FOX</div>
           <div class="break-sub" id="break-sub">下一节即将开始…</div>
         </div>
       </div>
@@ -183,13 +183,13 @@
           <h2 class="result-title" id="result-title">胜利！</h2>
           <div class="result-score">
             <div class="rs-team bos">
-              <span class="rs-abbr">BOS</span>
+              <span class="rs-abbr">PNE</span>
               <span class="rs-num" id="res-bos">0</span>
             </div>
             <span class="rs-colon">:</span>
             <div class="rs-team hou">
               <span class="rs-num" id="res-hou">0</span>
-              <span class="rs-abbr">HOU</span>
+              <span class="rs-abbr">FOX</span>
             </div>
           </div>
           <div class="result-mvp hidden" id="result-mvp"></div>
@@ -205,14 +205,14 @@
             </thead>
             <tbody>
               <tr>
-                <td class="st-bos">BOS</td>
+                <td class="st-bos">PNE</td>
                 <td id="st-bos-fg">0/0</td>
                 <td id="st-bos-3p">0/0</td>
                 <td id="st-bos-stl">0</td>
                 <td id="st-bos-blk">0</td>
               </tr>
               <tr>
-                <td class="st-hou">HOU</td>
+                <td class="st-hou">FOX</td>
                 <td id="st-hou-fg">0/0</td>
                 <td id="st-hou-3p">0/0</td>
                 <td id="st-hou-stl">0</td>
@@ -235,6 +235,6 @@
         </div>
       </div>
     </div>
-
+
   </body>
 </html>

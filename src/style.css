@@ -41,7 +41,7 @@ button {
   position: fixed;
   inset: 0;
   overflow: hidden;
-  background: #03060a;
+  background: radial-gradient(ellipse at 50% 38%, #0d1826 0%, #05080f 58%, #03060a 100%);
 }
 
 /* ============================ 舞台 / 画布 ============================ */
@@ -80,16 +80,16 @@ body.q-low #vignette {
 
 /* 竖屏：比赛带 16:9，位于 42% 高度处，下方留给摇杆/按钮 */
 @media (orientation: portrait) {
-  /* 近半场镜头(26°) + 390 宽：16:9 只有 219px 高偏小，改为 70vw（约 1.43:1）并保留 46dvh 上限；
-     镜头 aspect 自动适配，两端篮筐与看台仍完整可见。 */
+  /* 竖屏：比赛带放到中上位置并放大到约 1.16:1（86vw，50dvh 上限），
+     给顶部状态栏/宿主栏留出空间，同时避免大片顶部黑区；镜头 aspect 自动适配，两端篮筐与看台仍可见。 */
   #stage {
-    top: 42vh;
-    top: 42dvh;
+    top: 36vh;
+    top: 36dvh;
     width: 100%;
-    height: min(70vw, 46vh);
-    height: min(70vw, 46dvh);
+    height: 86vw;
     transform: translateY(-50%);
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.05);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 18px 50px rgba(0, 0, 0, 0.55);
+    border-radius: 2px;
   }
 }
 
@@ -719,8 +719,8 @@ body.q-low #vignette {
   #joystick {
     left: max(20px, env(safe-area-inset-left));
     bottom: auto;
-    top: calc(42vh + min(35vw, 23vh) + 28px);
-    top: calc(42dvh + min(35vw, 23dvh) + 28px);
+    top: calc(36vh + 43vw + 28px);
+    top: calc(36dvh + 43vw + 28px);
     width: 136px;
     height: 136px;
   }
@@ -733,8 +733,8 @@ body.q-low #vignette {
     right: max(20px, env(safe-area-inset-right));
     bottom: auto;
     align-items: flex-start;
-    top: calc(42vh + min(35vw, 23vh) + 28px);
-    top: calc(42dvh + min(35vw, 23dvh) + 28px);
+    top: calc(36vh + 43vw + 28px);
+    top: calc(36dvh + 43vw + 28px);
   }
   .tbtn.big {
     width: 94px;
@@ -750,15 +750,15 @@ body.q-low #vignette {
 @media (orientation: portrait) and (max-height: 680px) {
   #joystick {
     left: max(14px, env(safe-area-inset-left));
-    top: calc(42vh + min(35vw, 23vh) + 24px);
-    top: calc(42dvh + min(35vw, 23dvh) + 24px);
+    top: calc(36vh + 43vw + 24px);
+    top: calc(36dvh + 43vw + 24px);
     width: 124px;
     height: 124px;
   }
   #touch-buttons {
     right: max(14px, env(safe-area-inset-right));
-    top: calc(42vh + min(35vw, 23vh) + 24px);
-    top: calc(42dvh + min(35vw, 23dvh) + 24px);
+    top: calc(36vh + 43vw + 24px);
+    top: calc(36dvh + 43vw + 24px);
     gap: 10px;
   }
   .tb-col {
@@ -796,14 +796,14 @@ body.q-low #vignette {
     bottom: auto;
   }
   #joystick {
-    top: calc(42vh + min(35vw, 23vh) + 16px);
-    top: calc(42dvh + min(35vw, 23dvh) + 16px);
+    top: calc(36vh + 43vw + 16px);
+    top: calc(36dvh + 43vw + 16px);
     width: 112px;
     height: 112px;
   }
   #touch-buttons {
-    top: calc(42vh + min(35vw, 23vh) + 16px);
-    top: calc(42dvh + min(35vw, 23dvh) + 16px);
+    top: calc(36vh + 43vw + 16px);
+    top: calc(36dvh + 43vw + 16px);
   }
   .tbtn.big {
     width: 74px;

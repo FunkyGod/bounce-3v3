@@ -4,6 +4,7 @@ import { Character } from './character.js';
 import { Ball } from './ball.js';
 import { FX } from './fx.js';
 import { buildArena } from './court.js';
+import { getItem, setItem } from './storage.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -18,7 +19,7 @@ function makeStats() {
 
 function loadRecord() {
   try {
-    const r = JSON.parse(localStorage.getItem('bounce-record') || '{"wins":0,"losses":0}');
+    const r = JSON.parse(getItem('bounce-record', '{"wins":0,"losses":0}'));
     return { wins: r.wins | 0, losses: r.losses | 0 };
   } catch (_) {
     return { wins: 0, losses: 0 };
@@ -70,9 +71,11 @@ export class Game {
     }
 
     this.ctrl = null;
+    this._manualCtrl = null;
     this.diffKey = 'normal';
     this.conf = DIFFICULTY.normal;
     this.phase = 'menu';
+    this.demoMode = false;
     this.paused = false;
     this.scores = { BOS: 0, HOU: 0 };
     this.stats = makeStats();
@@ -229,6 +232,7 @@ export class Game {
   /* ================================================================== */
   _setupTitleScene() {
     this.phase = 'menu';
+    this.demoMode = false;
     this.paused = false;
     this.ctrl = null;
     this.cancelAllCharges();
@@ -359,10 +363,10 @@ export class Game {
     this.ui.hideTransient();
     this.ui.showHud(true);
     this.ui.setPauseButtonVisible(true);
-    this.ui.setTouchVisible(true);
+    this.ui.setTouchVisible(!this.demoMode);
     this.audio.init();
     this.audio.whistle();
-    this.ui.banner('开球！', '第 1 节 · BOS vs HOU', '');
+    this.ui.banner('开球！', '第 1 节 · PNE vs FOX', '');
     this._lastT = performance.now();
     this._updateCamera(0, true);
     this._updateUI(0);
@@ -371,6 +375,24 @@ export class Game {
   restart() {
     this.paused = false;
     this.startGame(this.diffKey);
+  }
+
+  /** TapTap Play 演示模式：让 AI 接管全部 6 名球员，不计玩家操作 */
+  setDemoMode(v) {
+    this.demoMode = !!v;
+    if (this.demoMode) {
+      this._manualCtrl = null;
+      if (this.ctrl) this.ctrl.setControlled(false);
+      this.ctrl = null;
+      this.cancelAllCharges();
+      this.ui.updateMeter({ visible: false });
+      this.ui.setTouchVisible(false);
+      this.ui.setPauseButtonVisible(false);
+    } else {
+      this.ui.setTouchVisible(true);
+      this.ui.setPauseButtonVisible(this.phase === 'live' || this.phase === 'dead' || this.phase === 'break');
+      this._updateControl();
+    }
   }
 
   quitToTitle() {
@@ -398,13 +420,15 @@ export class Game {
       this.ui.updateMeter({ visible: false });
       this._setHint(null);
       this._refreshShootMode(); // 暂停时 _updateUI 不跑，主动把按钮文案刷回“投篮”
-      this.ui.showPause(true, `BOS ${this.scores.BOS} : ${this.scores.HOU} HOU`);
+      this.ui.showPause(true, `PNE ${this.scores.BOS} : ${this.scores.HOU} FOX`);
       this.ui.setTouchVisible(false);
       this.audio.setHype(0);
     } else {
       // 清除暂停期间积累的 keyup/pointerup，恢复时不会自动出手
       this.input.clearTransient();
-      this.ui.showScreen(null);
+      // 节间暂停恢复：恢复节间浮层，而不是把画面清成无浮层
+      if (this.phase === 'break') this.ui.showScreen('break');
+      else this.ui.showScreen(null);
       this.ui.setTouchVisible(true);
       this._refreshShootMode();
       this._lastT = performance.now();
@@ -625,6 +649,7 @@ export class Game {
   }
 
   _updateControl() {
+    if (this.demoMode) return;
     if (this.phase !== 'live') return;
     const b = this.ball;
     let next = null;
@@ -632,6 +657,7 @@ export class Game {
     if (b.state === 'held' && b.holder && b.holder.teamId === 'BOS') {
       next = b.holder;
       forced = true;
+      this._manualCtrl = null;
     } else if (
       b.state === 'pass' &&
       b.flight &&
@@ -640,7 +666,18 @@ export class Game {
     ) {
       next = b.flight.receiver;
       forced = true;
+      this._manualCtrl = null;
+    } else if (
+      this._manualCtrl &&
+      this._manualCtrl.teamId === 'BOS' &&
+      this._manualCtrl.state !== 'stumble' &&
+      this._manualCtrl.state !== 'dunk'
+    ) {
+      // 玩家手动切人后保持控制该防守球员，直到重新拿到球权/死球或再次切人
+      next = this._manualCtrl;
+      forced = true;
     } else {
+      this._manualCtrl = null;
       let bd = 1e9;
       for (const p of this.teams.BOS) {
         let dd = Math.hypot(p.pos.x - b.pos.x, p.pos.z - b.pos.z);
@@ -663,6 +700,7 @@ export class Game {
   }
 
   _handleAction(ev) {
+    if (this.demoMode) return;
     const c = this.ctrl;
     if (!c) return;
     const b = this.ball;
@@ -695,11 +733,17 @@ export class Game {
         this._shootBuffer = 0;
       }
     } else if (ev.type === 'passDown') {
-      // 蓄力中按传球 = 假投真传（取消蓄力立即传球）
       if (holder === c) {
+        // 蓄力中按传球 = 假投真传（取消蓄力立即传球）
         if (c.charging) this.cancelCharge(c);
         this.doPass(c);
+      } else if (!(b.state === 'pass' && b.flight && b.flight.receiver === c)) {
+        // 防守/无球时：手动切到离球最近的队友
+        this.switchDefender();
       }
+    } else if (ev.type === 'switchDown') {
+      // F 只负责防守/无球切人；持球时按 F 不触发传球
+      if (holder !== c) this.switchDefender();
     }
   }
 
@@ -713,6 +757,7 @@ export class Game {
   }
 
   _updateUserMovement(dt) {
+    if (this.demoMode) return;
     const c = this.ctrl;
     if (!c) return;
     const locked = ['shoot', 'dunk', 'stumble', 'celebrate'].includes(c.state);
@@ -902,6 +947,7 @@ export class Game {
   }
 
   shootBall(p, quality, human) {
+    if (this.phase !== 'live' || this.clock <= 0 || this._buzzerPending) return;
     const teamId = p.teamId;
     const d = TEAMS[teamId].attack;
     const hoopX = d * COURT.rimX;
@@ -1112,6 +1158,8 @@ export class Game {
     if (this.phase !== 'live' || this.clock <= 0 || this._buzzerPending) return;
     if (!(this.ball.state === 'held' && this.ball.holder === passer)) return;
     if (passer.charging) return;
+    // 扣篮/投篮/踉跄动作中不能传球（防止取消扣篮脚本把球传出）
+    if (passer._dunk || ['dunk', 'shoot', 'stumble'].includes(passer.state)) return;
     const team = this.teams[passer.teamId];
     const mates = team.filter((m) => m !== passer);
     const d = TEAMS[passer.teamId].attack;
@@ -1144,6 +1192,34 @@ export class Game {
     this.ball._intercepted = false;
     this.audio.release(0.55);
     passer.faceDir(tx - passer.pos.x, tz - passer.pos.z);
+  }
+
+  /** 防守/无球时手动切换控制球员（切到离球最近的另一名 BOS 球员） */
+  switchDefender() {
+    if (this.phase !== 'live' || this.clock <= 0 || this._buzzerPending || this.demoMode) return;
+    const b = this.ball;
+    if (b.state === 'held' && b.holder && b.holder.teamId === 'BOS') return;
+    if (b.state === 'pass' && b.flight && b.flight.receiver && b.flight.receiver.teamId === 'BOS') return;
+    const mates = this.teams.BOS.filter((p) => p !== this.ctrl && p.state !== 'stumble' && p.state !== 'dunk');
+    if (!mates.length) return;
+    mates.sort((a, c) => {
+      const da = Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z);
+      const dc = Math.hypot(c.pos.x - b.pos.x, c.pos.z - b.pos.z);
+      return da - dc;
+    });
+    const next = mates[0];
+    if (this.ctrl) {
+      this.cancelCharge(this.ctrl);
+      this.ctrl.setControlled(false);
+    }
+    next.setControlled(true);
+    this.ctrl = next;
+    this._manualCtrl = next;
+    this._ctrlCooldown = 0.45;
+    this._shootBuffer = 0;
+    this.fx.ring(next.pos.x, 0.05, next.pos.z, 0x39ff8a, 0.25, 1.2, 0.3);
+    this.audio.uiClick();
+    this._refreshShootMode();
   }
 
   attemptSteal(p, byUser) {
@@ -1653,9 +1729,9 @@ export class Game {
     this._hotPending[team] = false;
     this.hot[team] = true;
     if (team === 'BOS') {
-      this.ui.banner('手感火热！', 'BOS 绿区扩大，继续得分', 'hot');
+      this.ui.banner('手感火热！', 'PNE 绿区扩大，继续得分', 'hot');
     } else {
-      this.ui.banner('HOU 起势了！', '对手连中，注意防守', 'hot');
+      this.ui.banner('FOX 起势了！', '对手连中，注意防守', 'hot');
     }
     this.hype = Math.min(1, this.hype + 0.3);
   }
@@ -1878,6 +1954,7 @@ export class Game {
   startDeadBall({ nextTeam, delay = COURT.deadBallSeconds, endAfter = false }) {
     if (this.phase !== 'live') return;
     this.phase = 'dead';
+    this._manualCtrl = null;
     this.deadTimer = delay;
     this.deadNextTeam = nextTeam;
     this.deadFormation = this._computeFormation(nextTeam);
@@ -1947,7 +2024,7 @@ export class Game {
       this.breakTimer = COURT.breakSeconds;
       this.ui.showBreak(
         `第 ${q} 节结束`,
-        `BOS ${this.scores.BOS} : ${this.scores.HOU} HOU`,
+        `PNE ${this.scores.BOS} : ${this.scores.HOU} FOX`,
         '下一节即将开始…'
       );
       return;
@@ -1958,7 +2035,7 @@ export class Game {
       this.breakTimer = COURT.breakSeconds;
       this.ui.showBreak(
         '金球加时！',
-        `BOS ${this.scores.BOS} : ${this.scores.HOU} HOU`,
+        `PNE ${this.scores.BOS} : ${this.scores.HOU} FOX`,
         '先得分者胜 · 20 秒上限'
       );
       return;
@@ -2037,7 +2114,7 @@ export class Game {
       if (userWin) this.record.wins++;
       else this.record.losses++;
       try {
-        localStorage.setItem('bounce-record', JSON.stringify(this.record));
+        setItem('bounce-record', JSON.stringify(this.record));
       } catch (_) {
         /* ignore */
       }

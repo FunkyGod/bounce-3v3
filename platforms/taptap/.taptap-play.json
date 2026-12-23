@@ -1,0 +1,12 @@
+{
+  "api": "https://play.taptap.com/api/xd/",
+  "game": "u-jfkt4xxnzw",
+  "code": "frcfvy",
+  "url": "https://play.taptap.com/p/frcfvy-bounce-3v3",
+  "base": "693b47f3039020fcfb00",
+  "ignore": [
+    "*.md",
+    "LICENSE",
+    "LICENSE.txt"
+  ]
+}

@@ -42,9 +42,9 @@ COURT.threeCornerX = Math.sqrt(
 export const TEAMS = {
   BOS: {
     id: 'BOS',
-    abbr: 'BOS',
-    city: 'BOSTON',
-    name: 'CELTICS',
+    abbr: 'PNE',
+    city: 'NORTHBAY',
+    name: 'PINES',
     attack: 1, // 进攻右侧篮筐
     color: 0x0f8a4f,
     colorDark: 0x0a5c36,
@@ -58,9 +58,9 @@ export const TEAMS = {
   },
   HOU: {
     id: 'HOU',
-    abbr: 'HOU',
-    city: 'HOUSTON',
-    name: 'ROCKETS',
+    abbr: 'FOX',
+    city: 'REDCLIFF',
+    name: 'FOXES',
     attack: -1, // 进攻左侧篮筐
     color: 0xd23232,
     colorDark: 0x8c1c1c,
@@ -74,11 +74,11 @@ export const TEAMS = {
   },
 };
 
-// 球员名单：33 号是玩家操控的主队核心
+// 球员名单：11 号是玩家操控的主队核心
 export const ROSTERS = {
   BOS: [
     {
-      number: 33,
+      number: 11,
       skin: 0x7a4a2b,
       hair: 0x14100e,
       hairStyle: 'afro',
@@ -86,7 +86,7 @@ export const ROSTERS = {
       accessory: null,
     },
     {
-      number: 0,
+      number: 4,
       skin: 0xd8a37a,
       hair: 0x3b2416,
       hairStyle: 'short',
@@ -94,7 +94,7 @@ export const ROSTERS = {
       accessory: null,
     },
     {
-      number: 7,
+      number: 9,
       skin: 0xa86b44,
       hair: 0x1a1412,
       hairStyle: 'short',
@@ -104,7 +104,7 @@ export const ROSTERS = {
   ],
   HOU: [
     {
-      number: 24,
+      number: 21,
       skin: 0xe0b08a,
       hair: 0x6a4324,
       hairStyle: 'short',
@@ -112,7 +112,7 @@ export const ROSTERS = {
       accessory: null,
     },
     {
-      number: 1,
+      number: 3,
       skin: 0x5f3a22,
       hair: 0x0f0c0a,
       hairStyle: 'bald',
@@ -120,7 +120,7 @@ export const ROSTERS = {
       accessory: 'headband',
     },
     {
-      number: 34,
+      number: 17,
       skin: 0xb77a4e,
       hair: 0x120f0d,
       hairStyle: 'afro',

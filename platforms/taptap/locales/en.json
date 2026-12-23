@@ -1,0 +1,22 @@
+{
+  "_meta": {
+    "title": "BOUNCE 3V3: Arcade Hoops",
+    "desc": "Side-view 3D arcade basketball with four quarters, golden-point overtime, hot streaks and dunk slow-mo.",
+    "howto": [
+      "Tap Start; move with left stick or WASD",
+      "Hold Shoot to charge; release on green",
+      "Pass switches; hold Shoot to steal",
+      "Dunk at the rim; ties go to overtime"
+    ],
+    "hint": "Move with the stick, hold Shoot to charge",
+    "tags": [
+      "Basketball",
+      "3D",
+      "Arcade",
+      "Competitive"
+    ]
+  },
+  "ui": {
+    "demoMissed": "Demo round over · Restarting"
+  }
+}

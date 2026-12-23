@@ -70,6 +70,8 @@ export class Ball {
 
   /* ---------------- 状态切换 ---------------- */
   attach(player) {
+    // 换持球人时清掉旧持球人的 hasBall，避免死球/开球换人后残留
+    if (this.holder && this.holder !== player) this.holder.hasBall = false;
     this.state = 'held';
     this.holder = player;
     this.flight = null;
@@ -166,7 +168,8 @@ export class Ball {
           const receiver = f.receiver;
           this.state = 'loose';
           this.flight = null;
-          this.vel.multiplyScalar(0.35);
+          // 接球未在吸附半径内：球落在目标点附近（保留很小余速），不因高速飞向远处被二次吸附
+          this.vel.multiplyScalar(0.1);
           this.emit('passReached', { receiver, pos: this.pos.clone() });
         }
       }

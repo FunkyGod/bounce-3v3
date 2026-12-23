@@ -28,7 +28,7 @@
  *   - 质量档：高=全部道具+裁判；中=去掉泡沫手掌/应援牌；低=仅长椅+冰桶+奖杯+裁判。
  */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadGLTF } from './gltf.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const BASE = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/';
@@ -131,7 +131,7 @@ export const QUALITY_PROPS = {
 
 /**
  * 默认摆位（世界坐标，单位米；球场 x∈[-14,14]、z∈[-7.5,7.5]，近侧围挡带 z∈[7.5,10.3]）。
- * 道具放在近侧围挡带上，避开两侧 “BOSTON CELTICS” 字样（|x|≈4.6~11.6），默认面向镜头（+z）。
+ * 道具放在近侧围挡带上，避开两侧 “NORTHBAY PINES / BOUNCE ARENA” 字样（|x|≈4.6~11.6），默认面向镜头（+z）。
  * 可在调用时通过 opts.layout 覆盖任意一项。
  */
 export const DEFAULT_LAYOUT = {
@@ -179,15 +179,8 @@ function normalizeQuality(q) {
   return 'medium';
 }
 
-function loadGLB(loader, url) {
-  return new Promise((resolve) => {
-    loader.load(
-      url,
-      (gltf) => resolve(gltf),
-      undefined,
-      () => resolve(null) // 失败静默降级
-    );
-  });
+function loadGLB(url) {
+  return loadGLTF(url).catch(() => null); // 失败静默降级
 }
 
 /** 把 glTF 节点下所有网格的材质替换为本地调色板；几何直接复用 */
@@ -410,10 +403,9 @@ function compactReferee(referee) {
 export async function loadArenaProps(scene, quality = 'medium', opts = {}) {
   try {
     const q = normalizeQuality(quality);
-    const loader = new GLTFLoader();
     const [propsGltf, refGltf] = await Promise.all([
-      loadGLB(loader, ARENA_MODELS.props),
-      loadGLB(loader, ARENA_MODELS.referee),
+      loadGLB(ARENA_MODELS.props),
+      loadGLB(ARENA_MODELS.referee),
     ]);
     if (!propsGltf && !refGltf) return null;
 

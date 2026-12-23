@@ -5,6 +5,8 @@
  * - WebGL 上下文创建时的 antialias 无法运行时切换：低档以 DPR=1 + 关暗角 + 减灯等效降级。
  */
 
+import { getItem, setItem } from './storage.js';
+
 export const QUALITY_KEY = 'bounce-quality';
 
 export const TIERS = {
@@ -69,7 +71,7 @@ class QualityManager {
 
     let stored = null;
     try {
-      stored = window.localStorage.getItem(QUALITY_KEY);
+      stored = getItem(QUALITY_KEY, null);
     } catch (_) {
       /* 隐私模式 / 禁用存储 */
     }
@@ -102,7 +104,7 @@ class QualityManager {
     this.mode = mode;
     this._urlOverride = null;
     try {
-      window.localStorage.setItem(QUALITY_KEY, mode);
+      setItem(QUALITY_KEY, mode);
     } catch (_) {
       /* ignore */
     }
@@ -209,7 +211,9 @@ class QualityManager {
         if (r.shadowMap) r.shadowMap.enabled = false;
         // DPR 为上限：高分屏最高按档位渲染，DPR=1 的桌面不强行超采样
         // setPixelRatio 内部会自动按新的像素比重设画布尺寸
-        const dpr = Math.min(window.devicePixelRatio || 1, tier.dpr);
+        let dpr = Math.min(window.devicePixelRatio || 1, tier.dpr);
+        // 小工具容器默认档 DPR 上限 1.5（性能预算）
+        if (typeof window !== 'undefined' && window.xhs) dpr = Math.min(dpr, 1.5);
         r.setPixelRatio(dpr);
       }
       try {

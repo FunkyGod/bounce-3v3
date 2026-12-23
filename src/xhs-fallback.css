@@ -1,0 +1,25 @@
+/* 小红书小工具 Chrome 61 基线回退：现代 CSS 被忽略时的关键布局兜底 */
+#app, #vignette, #fx-layer, .overlay {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+html, body, #app {
+  height: 100vh;
+  min-height: 100vh;
+}
+html, body {
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+canvas#game {
+  touch-action: none;
+}

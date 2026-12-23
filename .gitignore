@@ -1,4 +1,7 @@
 node_modules/
 .smoke/
+.tmp/
+dist-xhs/
+release/
 .DS_Store
 *.log

@@ -229,7 +229,7 @@ function chromeCandidates() {
 }
 
 async function launchBrowser() {
-  const launchArgs = ['--use-gl=angle', '--use-angle=metal', '--enable-webgl', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
+  const launchArgs = ['--use-gl=angle', `--use-angle=${process.platform === 'win32' ? 'swiftshader' : 'metal'}`, '--enable-webgl', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
   const softArgs = ['--enable-webgl', '--ignore-gpu-blocklist', '--use-gl=swiftshader', '--autoplay-policy=no-user-gesture-required'];
   let lastErr = null;
   for (const exe of chromeCandidates()) {
@@ -1347,6 +1347,7 @@ async function suiteTouchViewport(browser, url, vp) {
         const g = window.__game;
         const hou = g.teams.HOU[0];
         if (hou && hou.pos) { hou.pos.set(0, 0, 0); hou.vel.set(0, 0, 0); }
+        if (hou && hou.ai) hou.ai.handleThink = 99;
         g.clock = 30;
         if (g.ball && typeof g.ball.attach === 'function') g.ball.attach(hou);
         if ('possTeam' in g) g.possTeam = 'HOU';
@@ -1408,6 +1409,7 @@ async function suiteTouchViewport(browser, url, vp) {
       await page.evaluate(() => {
         const g = window.__game; const hou = g.teams.HOU[0];
         if (hou && hou.pos) hou.pos.set(0, 0, 0);
+        if (hou && hou.ai) hou.ai.handleThink = 99;
         g.clock = 30;
         if (g.ball && typeof g.ball.attach === 'function') g.ball.attach(hou);
         if ('possTeam' in g) g.possTeam = 'HOU';
@@ -1434,6 +1436,7 @@ async function suiteTouchViewport(browser, url, vp) {
       await page.evaluate(() => {
         const g = window.__game; const hou = g.teams.HOU[0];
         if (hou && hou.pos) hou.pos.set(0, 0, 0);
+        if (hou && hou.ai) hou.ai.handleThink = 99;
         g.clock = 30;
         if (g.ball && typeof g.ball.attach === 'function') g.ball.attach(hou);
         if ('possTeam' in g) g.possTeam = 'HOU';
@@ -1519,13 +1522,14 @@ async function suiteRules(browser, url) {
     let buzzerTrace = null;
     await runCheck('rules', 'rules.buzzer-shot', '压哨离手有效（含弹进）：球在空中到点仍计分且随后进入节间', async () => {
       if (!probe.shootBall) return skip('缺少 shootBall，无法构造压哨出手');
-      await resetLive(page, { px: 7.2, pz: 0, clock: 0.15, far: true });
+      await resetLive(page, { px: 7.2, pz: 0, clock: 30, far: true });
       await sleep(80);
       const q0 = (await getState(page)).quarter;
       await traceStart(page);
       await page.evaluate(() => {
         const g = window.__game;
         window.__origRandom = Math.random; Math.random = () => 0; // 必进，0 偏移
+        // 同一段同步逻辑里把时钟压到 0.15s 并出手，避免 resetLive 后等待期间时钟先走完
         g.clock = 0.15;
         g.shootBall(g.ctrl, 0.78, true);
       });

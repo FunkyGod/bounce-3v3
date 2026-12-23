@@ -25,6 +25,8 @@ export class Input {
         this.events.push({ type: 'shootDown', t: e.timeStamp });
       } else if (code === 'KeyK' || code === 'KeyE') {
         this.events.push({ type: 'passDown', t: e.timeStamp });
+      } else if (code === 'KeyF') {
+        this.events.push({ type: 'switchDown', t: e.timeStamp });
       } else if (code === 'ShiftLeft' || code === 'ShiftRight') {
         this.events.push({ type: 'sprintDown', t: e.timeStamp });
       } else if (code === 'Escape' || code === 'KeyP') {
@@ -54,7 +56,7 @@ export class Input {
   _isGameKey(code) {
     return [
       'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-      'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK', 'KeyE', 'ShiftLeft', 'ShiftRight',
+      'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyJ', 'KeyK', 'KeyE', 'KeyF', 'ShiftLeft', 'ShiftRight',
     ].includes(code);
   }
 

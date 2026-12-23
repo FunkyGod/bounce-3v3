@@ -10,7 +10,10 @@
     "preview": "vite preview --host 0.0.0.0",
     "smoke": "node tools/smoke.mjs",
     "build:single": "vite build --mode single",
-    "preview:single": "vite preview --outDir dist-single --host 0.0.0.0 --port 4181"
+    "preview:single": "vite preview --outDir dist-single --host 0.0.0.0 --port 4181",
+    "build:xhs": "node tools/build-xhs.mjs",
+    "build:taptap": "node tools/build-taptap.mjs",
+    "art": "node tools/make-art.mjs"
   },
   "dependencies": {
     "three": "^0.170.0"

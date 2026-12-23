@@ -293,42 +293,27 @@ export function createFloorTexture(size = 2048) {
   g.arc(cx, cy, 2.18 * s, 0, Math.PI * 2);
   g.stroke();
 
-  // 三叶草（白色）
+  // 原创松树徽记（白色几何层叠松树）
   g.fillStyle = '#f4f6f1';
-  const leaf = 0.56 * s;
-  const ox = 0;
-  const oy = -0.18 * s;
-  const leaves = [
-    [-0.46 * s, -0.1 * s, 0.62 * s],
-    [0.46 * s, -0.1 * s, 0.62 * s],
-    [0, 0.42 * s, 0.62 * s],
+  const treeTiers = [
+    [[0, -1.32], [-0.52, -0.38], [0.52, -0.38]],
+    [[0, -0.82], [-0.78, 0.12], [0.78, 0.12]],
+    [[0, -0.28], [-1.02, 0.68], [1.02, 0.68]],
   ];
-  // 心形叶片用两圆 + 一个尖角近似
-  for (const [lx, ly, lr] of leaves) {
-    const px = cx + ox + lx;
-    const py = cy + oy + ly;
-    const ang = Math.atan2(ly, lx) - Math.PI / 2;
-    g.save();
-    g.translate(px, py);
-    g.rotate(ang);
+  for (const pts of treeTiers) {
     g.beginPath();
-    g.arc(-lr * 0.34, 0, lr * 0.52, 0, Math.PI * 2);
-    g.arc(lr * 0.34, 0, lr * 0.52, 0, Math.PI * 2);
+    g.moveTo(cx + pts[0][0] * s, cy + pts[0][1] * s);
+    g.lineTo(cx + pts[1][0] * s, cy + pts[1][1] * s);
+    g.lineTo(cx + pts[2][0] * s, cy + pts[2][1] * s);
+    g.closePath();
     g.fill();
-    g.restore();
   }
-  void leaf;
-  // 叶柄
-  g.strokeStyle = '#f4f6f1';
-  g.lineWidth = 0.13 * s;
-  g.lineCap = 'round';
-  g.beginPath();
-  g.moveTo(cx, cy + 0.55 * s);
-  g.quadraticCurveTo(cx + 0.28 * s, cy + 1.12 * s, cx + 0.1 * s, cy + 1.42 * s);
-  g.stroke();
+  // 树干
+  roundRectPath(g, cx - 0.16 * s, cy + 0.66 * s, 0.32 * s, 0.52 * s, 0.05 * s);
+  g.fill();
 
-  // 环形文字 BOSTON CELTICS
-  drawArcText(g, 'BOSTON CELTICS', cx, cy, 1.86 * s, -Math.PI / 2, 0.3, {
+  // 环形文字 NORTHBAY PINES
+  drawArcText(g, 'NORTHBAY PINES', cx, cy, 1.86 * s, -Math.PI / 2, 0.3, {
     font: `900 ${0.40 * s}px "Arial Black", "PingFang SC", sans-serif`,
     fill: '#f4f6f1',
     stretch: 1.15,
@@ -339,13 +324,13 @@ export function createFloorTexture(size = 2048) {
   g.save();
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  // 近侧两个半场：每个半场一句完整的 'BOSTON CELTICS'，居中、小字不抢眼
+  // 近侧两个半场：每个半场一句完整的 'NORTHBAY PINES'，居中、小字不抢眼
   for (const d of [-1, 1]) {
     g.save();
     g.translate(X(d * 8.1), Y((COURT.halfZ + fz) / 2 + 0.02));
     g.font = `900 ${0.72 * s}px "Arial Black", "Helvetica Neue", sans-serif`;
     g.fillStyle = 'rgba(244,246,241,0.88)';
-    g.fillText('BOSTON CELTICS', 0, 0);
+    g.fillText('NORTHBAY PINES', 0, 0);
     g.restore();
   }
   // 底线外两侧竖排字
@@ -355,7 +340,7 @@ export function createFloorTexture(size = 2048) {
     g.rotate(-Math.PI / 2);
     g.font = `900 ${0.7 * s}px "Arial Black", "Helvetica Neue", sans-serif`;
     g.fillStyle = 'rgba(244,246,241,0.84)';
-    g.fillText('BOSTON CELTICS', 0, 0);
+    g.fillText('BOUNCE ARENA', 0, 0);
     g.restore();
   }
   // 四角小字 BOUNCE
@@ -583,6 +568,21 @@ export function createNumberTexture(number, color = '#ffffff', outline = '#062b1
   return toTexture(c);
 }
 
+function roundRectPath(g, x, y, w, h, r) {
+  const rr = Math.min(Math.abs(r), w / 2, h / 2);
+  g.beginPath();
+  g.moveTo(x + rr, y);
+  g.lineTo(x + w - rr, y);
+  g.arcTo(x + w, y, x + w, y + rr, rr);
+  g.lineTo(x + w, y + h - rr);
+  g.arcTo(x + w, y + h, x + w - rr, y + h, rr);
+  g.lineTo(x + rr, y + h);
+  g.arcTo(x, y + h, x, y + h - rr, rr);
+  g.lineTo(x, y + rr);
+  g.arcTo(x, y, x + rr, y, rr);
+  g.closePath();
+}
+
 export function createP1Texture() {
   const [c, g] = canvasOf(256, 160);
   g.clearRect(0, 0, 256, 160);
@@ -592,8 +592,7 @@ export function createP1Texture() {
   const w = 200;
   const h = 104;
   const r = 22;
-  g.beginPath();
-  g.roundRect(x, y, w, h, r);
+  roundRectPath(g, x, y, w, h, r);
   g.fillStyle = '#2f8cff';
   g.fill();
   g.lineWidth = 8;
@@ -640,24 +639,27 @@ export function createGlowTexture(colorA = 'rgba(255,255,255,1)', colorB = 'rgba
   return toTexture(c, { srgb: false, aniso: 2 });
 }
 
-/* 用于 DOM 的队徽 SVG（返回字符串） */
+/* 用于 DOM 的队徽 SVG（返回字符串）：原创 PNE 松树徽 / FOX 火狐折线盾 */
 export function shieldSvg(team) {
   if (team === 'HOU') {
     return `<svg viewBox="0 0 48 52" aria-hidden="true">
       <path d="M24 2 L45 8 V26 C45 38 34 46 24 50 C14 46 3 38 3 26 V8 Z" fill="#c9202b" stroke="#ffffff" stroke-width="3"/>
-      <path d="M24 8 L39 12.5 V26 C39 34.5 31.5 40.5 24 44 C16.5 40.5 9 34.5 9 26 V12.5 Z" fill="none" stroke="#ffffff" stroke-width="1.5" opacity="0.7"/>
-      <text x="24" y="33" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-style="italic" font-size="22" fill="#ffffff">R</text>
+      <path d="M24 8 L39 12.5 V26 C39 34.5 31.5 40.5 24 44 C16.5 40.5 9 34.5 9 26 V12.5 Z" fill="none" stroke="#ffffff" stroke-width="1.5" opacity="0.65"/>
+      <g fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linejoin="miter" stroke-linecap="square">
+        <path d="M13 15 L19 24 L24 19 L29 24 L35 15 L34 31 L24 41 L14 31 Z"/>
+        <path d="M19 24 L24 29 L29 24"/>
+        <path d="M24 29 L24 41"/>
+        <path d="M16 33 L24 37 L32 33" stroke="#ffd34d" stroke-width="1.8"/>
+      </g>
+      <path d="M18 27 L21 28 L18.5 29.5 Z" fill="#ffd34d"/>
+      <path d="M30 27 L27 28 L29.5 29.5 Z" fill="#ffd34d"/>
     </svg>`;
   }
   return `<svg viewBox="0 0 52 52" aria-hidden="true">
     <circle cx="26" cy="26" r="24" fill="#0c7a45" stroke="#ffffff" stroke-width="3.5"/>
     <circle cx="26" cy="26" r="18.5" fill="none" stroke="#ffd34d" stroke-width="2"/>
-    <g fill="#ffffff">
-      <circle cx="18" cy="21" r="6.4"/>
-      <circle cx="34" cy="21" r="6.4"/>
-      <circle cx="26" cy="31" r="6.4"/>
-      <path d="M25 34 Q27 42 34 42" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
-    </g>
+    <path d="M26 10 L33 21 L29.5 21 L35.5 30 L31 30 L37 39 L15 39 L21 30 L16.5 30 L22.5 21 L19 21 Z" fill="#ffffff"/>
+    <rect x="23.5" y="38" width="5" height="6" rx="1" fill="#ffffff"/>
   </svg>`;
 }
 

@@ -3,6 +3,7 @@ import { AudioSys } from './audio.js';
 import { UI } from './ui.js';
 import { Game } from './game.js';
 import { Quality } from './quality.js';
+import { hydrate } from './storage.js';
 
 const input = new Input();
 const audio = new AudioSys();
@@ -19,7 +20,12 @@ function hasWebGL() {
 }
 
 let game = null;
-if (hasWebGL()) {
+
+async function boot() {
+  // 小工具容器：先从容器 Storage 预热记录与画质设置；普通浏览器立即返回
+  await hydrate(['bounce-record', 'bounce-quality']);
+
+  if (hasWebGL()) {
   try {
     game = new Game({ canvas, input, audio, ui });
   } catch (e) {
@@ -91,3 +97,6 @@ if (!game) {
 
   game.startLoop();
 }
+}
+
+boot();

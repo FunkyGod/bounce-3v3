@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#05080d" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <title>BOUNCE · 3V3 街机篮球</title>
+    <link rel="stylesheet" href="./style.css" />
+  
+    <style>
+      :root { --tap-safe-t: 0px; --tap-safe-r: 0px; --tap-safe-b: 0px; --tap-safe-l: 0px; }
+      /* 只按方向调整实际使用的边，避免 top+bottom 同时生效把容器拉满整屏 */
+      @media (orientation: landscape) {
+        #topbar { top: calc(10px + var(--tap-safe-t)) !important; right: calc(12px + var(--tap-safe-r)) !important; bottom: auto !important; }
+        #joystick { left: calc(16px + var(--tap-safe-l)) !important; bottom: calc(14px + var(--tap-safe-b)) !important; }
+        #touch-buttons { right: calc(14px + var(--tap-safe-r)) !important; bottom: calc(12px + var(--tap-safe-b)) !important; }
+        #hud { bottom: calc(1.2cqw + var(--tap-safe-b)) !important; }
+      }
+      @media (orientation: landscape) and (max-height: 400px) {
+        #joystick { left: calc(12px + var(--tap-safe-l)) !important; bottom: calc(10px + var(--tap-safe-b)) !important; }
+        #touch-buttons { right: calc(10px + var(--tap-safe-r)) !important; bottom: calc(10px + var(--tap-safe-b)) !important; }
+      }
+      @media (orientation: portrait) {
+        #topbar { top: auto !important; bottom: calc(10px + var(--tap-safe-b)) !important; right: calc(12px + var(--tap-safe-r)) !important; }
+        #joystick { left: calc(20px + var(--tap-safe-l)) !important; }
+        #touch-buttons { right: calc(20px + var(--tap-safe-r)) !important; }
+      }
+      @media (orientation: portrait) and (max-height: 680px) {
+        #joystick { left: calc(14px + var(--tap-safe-l)) !important; }
+        #touch-buttons { right: calc(14px + var(--tap-safe-r)) !important; }
+      }
+      @media (orientation: portrait) and (max-width: 350px) {
+        #joystick { left: calc(12px + var(--tap-safe-l)) !important; }
+        #touch-buttons { right: calc(12px + var(--tap-safe-r)) !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div id="stage">
+        <canvas id="game"></canvas>
+        <div id="vignette"></div>
+        <div id="fx-layer"></div>
+
+        <!-- 底部记分牌（扁平：FOX 蓝左 / PNE 红右） -->
+        <div id="hud" class="hidden">
+          <div class="scoreboard">
+            <div class="team-block hou" id="blk-hou">
+              <div class="tb-inner">
+                <span class="shield" data-team="HOU"></span>
+                <span class="abbr">FOX</span>
+                <span class="score-box"><span class="score" id="score-hou">0</span></span>
+              </div>
+            </div>
+            <div class="mid">
+              <div class="clock" id="clock">45.0</div>
+              <div class="meta">
+                <span id="quarter">1st</span>
+                <span id="shotclock">00:14</span>
+              </div>
+            </div>
+            <div class="team-block bos" id="blk-bos">
+              <div class="tb-inner">
+                <span class="score-box"><span class="score" id="score-bos">0</span></span>
+                <span class="abbr">PNE</span>
+                <span class="shield" data-team="BOS"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="banner" class="hidden">
+          <div id="banner-main"></div>
+          <div id="banner-sub"></div>
+        </div>
+        <div id="toast" class="hidden"></div>
+        <!-- 新手提示条（同时最多 1 条；由 game.js 触发 ui.showHint，当前默认隐藏） -->
+        <div id="hint" class="hidden" role="status" aria-live="polite">
+          <div id="hint-title"></div>
+          <div id="hint-sub"></div>
+        </div>
+      </div>
+
+      <!-- 顶部按钮：移出比赛带（竖屏落在黑区右下，横屏落在右上安全区） -->
+      <div id="topbar">
+        <button id="btn-sound" class="icon-btn" title="声音开关" aria-label="声音开关">🔊</button>
+        <button id="btn-pause" class="icon-btn hidden" title="暂停" aria-label="暂停">⏸</button>
+      </div>
+
+      <!-- 手机触控：虚拟摇杆 + 按钮 -->
+      <div id="touch-ui" class="hidden">
+        <div id="joystick" aria-label="移动摇杆">
+          <div id="knob"></div>
+        </div>
+        <div id="touch-buttons">
+          <div class="tb-col">
+            <button id="btn-sprint" class="tbtn small" aria-label="冲刺">冲刺</button>
+            <button id="btn-pass" class="tbtn small" aria-label="传球">传球</button>
+          </div>
+          <button id="btn-shoot" class="tbtn big" aria-label="投篮">
+            <span id="shoot-label">投篮</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 标题菜单 -->
+      <div id="overlay-title" class="overlay">
+        <div class="menu-card title-card">
+          <div class="logo-wrap">
+            <div class="logo-ball"><i></i><i></i><i></i></div>
+            <div>
+              <h1 class="logo">BOUNCE</h1>
+              <div class="logo-sub">3V3 ARCADE HOOPS</div>
+            </div>
+          </div>
+          <p class="tagline">控制松林 <b>11 号</b>，在主场打爆赤岩火狐！</p>
+
+          <div class="diff-row">
+            <span class="diff-label">难度</span>
+            <div class="seg" id="diff-seg">
+              <button data-diff="easy">简单</button>
+              <button data-diff="normal" class="active">普通</button>
+              <button data-diff="hard">困难</button>
+            </div>
+          </div>
+
+          <div class="diff-row quality-row">
+            <span class="diff-label">画质</span>
+            <div class="seg" data-quality-seg>
+              <button data-q="auto" class="active">自动</button>
+              <button data-q="high">高</button>
+              <button data-q="med">中</button>
+              <button data-q="low">低</button>
+            </div>
+          </div>
+          <div class="quality-desc" data-quality-desc>按设备性能自动选择，推荐</div>
+
+          <button id="btn-start" class="cta">开始比赛 <span>▶</span></button>
+
+          <div class="controls-grid">
+            <div>
+              <div class="cg-head">移动</div>
+              <div class="cg-body"><kbd>WASD</kbd> / 摇杆</div>
+            </div>
+            <div>
+              <div class="cg-head">投篮 · 抢断</div>
+              <div class="cg-body">按住蓄力，绿区松手；防守时变抢断</div>
+            </div>
+            <div>
+              <div class="cg-head">传球 / 切人</div>
+              <div class="cg-body"><kbd>E</kbd>/<kbd>K</kbd> 传球 / <kbd>F</kbd> 切人 / <kbd>Shift</kbd> 冲刺</div>
+            </div>
+          </div>
+
+          <div class="title-foot">
+            <span>原创 3D 街机篮球 · Three.js 程序化生成</span>
+            <span id="record-text">战绩 0 胜 0 负</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 暂停 -->
+      <div id="overlay-pause" class="overlay hidden">
+        <div class="menu-card narrow">
+          <h2 class="menu-title">暂停</h2>
+          <div class="pause-score" id="pause-score">PNE 0 : 0 FOX</div>
+          <button id="btn-resume" class="cta">继续比赛</button>
+
+          <div class="quality-row pause-quality">
+            <span class="diff-label">画质</span>
+            <div class="seg" data-quality-seg>
+              <button data-q="auto" class="active">自动</button>
+              <button data-q="high">高</button>
+              <button data-q="med">中</button>
+              <button data-q="low">低</button>
+            </div>
+          </div>
+          <div class="quality-desc" data-quality-desc>按设备性能自动选择，推荐</div>
+
+          <div class="pause-hint">按住投篮蓄力，绿区松手；防守时投篮键变抢断</div>
+
+          <button id="btn-restart" class="ghost-btn">重新开始</button>
+          <button id="btn-quit" class="ghost-btn">返回标题</button>
+        </div>
+      </div>
+
+      <!-- 节间休息 -->
+      <div id="overlay-break" class="overlay hidden soft">
+        <div class="break-card">
+          <div class="break-title" id="break-title">第 1 节结束</div>
+          <div class="break-score" id="break-score">PNE 0 : 0 FOX</div>
+          <div class="break-sub" id="break-sub">下一节即将开始…</div>
+        </div>
+      </div>
+
+      <!-- 终场结算 -->
+      <div id="overlay-over" class="overlay hidden">
+        <div class="menu-card result-card">
+          <div class="result-kicker" id="result-kicker">FINAL</div>
+          <h2 class="result-title" id="result-title">胜利！</h2>
+          <div class="result-score">
+            <div class="rs-team bos">
+              <span class="rs-abbr">PNE</span>
+              <span class="rs-num" id="res-bos">0</span>
+            </div>
+            <span class="rs-colon">:</span>
+            <div class="rs-team hou">
+              <span class="rs-num" id="res-hou">0</span>
+              <span class="rs-abbr">FOX</span>
+            </div>
+          </div>
+          <div class="result-mvp hidden" id="result-mvp"></div>
+          <table class="stats-table" id="stats-table">
+            <thead>
+              <tr>
+                <th>球队</th>
+                <th>投篮</th>
+                <th>三分</th>
+                <th>抢断</th>
+                <th>盖帽</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="st-bos">PNE</td>
+                <td id="st-bos-fg">0/0</td>
+                <td id="st-bos-3p">0/0</td>
+                <td id="st-bos-stl">0</td>
+                <td id="st-bos-blk">0</td>
+              </tr>
+              <tr>
+                <td class="st-hou">FOX</td>
+                <td id="st-hou-fg">0/0</td>
+                <td id="st-hou-3p">0/0</td>
+                <td id="st-hou-stl">0</td>
+                <td id="st-hou-blk">0</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="result-btns">
+            <button id="btn-again" class="cta">再来一局</button>
+            <button id="btn-back-title" class="ghost-btn">返回标题</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 无 WebGL 兜底 -->
+      <div id="webgl-fallback" class="overlay hidden">
+        <div class="menu-card narrow fallback-card">
+          <h2 class="menu-title">无法启动 3D 画面</h2>
+          <p class="fallback-sub">请换用新版浏览器或开启硬件加速后重试</p>
+        </div>
+      </div>
+    </div>
+
+    <script src="xd-i18n.js"></script>
+    <script src="tap-bridge.js"></script>
+    <script src="./assets/player_base-glb.js"></script>
+    <script src="./assets/player_parts-glb.js"></script>
+    <script src="./assets/arena_props-glb.js"></script>
+    <script src="./assets/referee-glb.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>

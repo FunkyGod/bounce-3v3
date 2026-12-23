@@ -143,10 +143,10 @@ export class UI {
     });
 
     // 触控检测
+    const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const fine = !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
     this.isTouch =
-      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
-      'ontouchstart' in window ||
-      navigator.maxTouchPoints > 0;
+      coarse || (!fine && (('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0));
     if (this.isTouch) {
       document.body.classList.add('touch');
       input.attachTouch({
@@ -447,6 +447,9 @@ export class UI {
     const text = m === 'steal' ? '抢断' : '投篮';
     this.el.shootLabel.textContent = text;
     b.setAttribute('aria-label', text);
-    this.el.btnPass.classList.toggle('dim', m === 'steal');
+    const passText = m === 'steal' ? '切人' : '传球';
+    this.el.btnPass.textContent = passText;
+    this.el.btnPass.setAttribute('aria-label', passText);
+    this.el.btnPass.classList.remove('dim');
   }
 }

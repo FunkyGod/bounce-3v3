@@ -21,7 +21,7 @@
  *   if (rig) { this.root.add(rig.root); this.body = rig.body; this.head = rig.head; this.armL = rig.armL; ... }
  */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadGLTF } from './gltf.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const BASE = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/';
@@ -448,8 +448,7 @@ export function getPlayerParts(url = DEFAULT_PARTS_URL) {
 export function loadPlayerAssets(url = DEFAULT_PLAYER_URL, opts = {}) {
   if (_basePromise.has(url)) return _basePromise.get(url);
   const decimate = opts.decimate ?? 1.45;
-  const p = new GLTFLoader()
-    .loadAsync(url)
+  const p = loadGLTF(url)
     .then((gltf) => {
       const assets = buildAssets(gltf, url, decimate);
       _baseResolved.set(url, assets);
@@ -514,8 +513,7 @@ function buildAssets(gltf, url, decimate) {
 export function loadPlayerParts(url = DEFAULT_PARTS_URL, opts = {}) {
   if (_partsPromise.has(url)) return _partsPromise.get(url);
   const decimate = opts.decimate ?? 1.45;
-  const p = new GLTFLoader()
-    .loadAsync(url)
+  const p = loadGLTF(url)
     .then((gltf) => {
       const { raw, tris } = bakeGltf(gltf, decimate);
       // Face_* 五官小件二次减面（球面小件 960→~200 tri 仍圆润），控制整套 tri
