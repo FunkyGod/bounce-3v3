@@ -94,10 +94,34 @@ export function getToonGradient() {
 }
 
 let _vcToon = null;
-/** 合批用共享顶点色 toon 材质（全队共用 1 个材质，无需按人改色） */
+let _outlineMat = null;
+let _outlineEnabled = true;
+const _outlineRigs = new Set();
+/** 合批用共享顶点色材质（全队共用 1 个材质，无需按人改色） */
 export function getVertexColorToon() {
-  if (!_vcToon) _vcToon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: getToonGradient() });
+  // 用带高光的 Phong 材质替代纯平 toon：保留 Q 版鲜艳配色，同时让球衣/皮肤/鞋子有立体高光
+  if (!_vcToon) _vcToon = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 34, specular: 0x3a3a3a });
   return _vcToon;
+}
+/** 角色外轮廓描边材质（BackSide 外扩，街机卡通渲染质感） */
+export function getPlayerOutlineMaterial() {
+  if (!_outlineMat) _outlineMat = new THREE.MeshBasicMaterial({ color: 0x0a0d14, side: THREE.BackSide });
+  return _outlineMat;
+}
+
+/** 低画质档关闭角色描边，节省每角色 2 次 draw call */
+export function setPlayerOutlineEnabled(on) {
+  _outlineEnabled = !!on;
+  for (const rig of _outlineRigs) {
+    const ojs = rig._outlineJoints;
+    if (!ojs) continue;
+    for (const key of ['torso', 'head']) {
+      const om = ojs[key];
+      if (!om) continue;
+      const hasGeo = !!(om.geometry && om.geometry.attributes && om.geometry.attributes.position && om.geometry.attributes.position.count > 0);
+      om.visible = _outlineEnabled && hasGeo;
+    }
+  }
 }
 
 /** 由 roster / team 生成配色表（十六进制） */
@@ -868,6 +892,17 @@ export function buildPlayerRig(assets, opts = {}) {
     jointNode[key].add(m);
     jointMesh[key] = m;
   }
+  // 躯干 + 头部描边（2 draw call/人，强化街机卡通轮廓）
+  const outlineMat = getPlayerOutlineMaterial();
+  const outlineJoints = {};
+  for (const key of ['torso', 'head']) {
+    const om = new THREE.Mesh(new THREE.BufferGeometry(), outlineMat);
+    om.name = `Outline_${key}`;
+    om.frustumCulled = true;
+    om.visible = false;
+    jointNode[key].add(om);
+    outlineJoints[key] = om;
+  }
 
   // 号码贴图（最近 1 张网格，挂在 torso 下）
   let numberMesh = null;
@@ -880,6 +915,7 @@ export function buildPlayerRig(assets, opts = {}) {
   const rig = {
     assets,
     partsAssets: partsAssets || null,
+    _outlineJoints: outlineJoints,
     root,
     body,
     torso,
@@ -993,6 +1029,17 @@ export function buildPlayerRig(assets, opts = {}) {
     if (mesh.geometry) mesh.geometry.dispose();
     mesh.geometry = geo || new THREE.BufferGeometry();
     mesh.visible = !!geo;
+    const om = outlineJoints[jointKey];
+    if (om) {
+      if (om.geometry) om.geometry.dispose();
+      if (geo && geo.attributes && geo.attributes.normal) {
+        om.geometry = makeOutlineGeometry(geo, 0.022);
+        om.visible = _outlineEnabled;
+      } else {
+        om.geometry = new THREE.BufferGeometry();
+        om.visible = false;
+      }
+    }
   };
 
   const rebuildAll = () => {
@@ -1075,6 +1122,7 @@ export function buildPlayerRig(assets, opts = {}) {
     body.scale.setScalar(baseScale * (r.height ?? 1));
   };
 
+  _outlineRigs.add(rig);
   return rig;
 }
 
@@ -1132,7 +1180,7 @@ export async function createPlayerRig(opts = {}) {
 /** 独立篮球（已重心化到球心，半径 ≈ 0.168，Y-up）。失败返回 null */
 export function buildBall(assets, opts = {}) {
   if (!assets || !assets.geoms || !assets.geoms.has('Ball')) return null;
-  const mat = new THREE.MeshToonMaterial({ color: opts.color ?? 0xe97a22, gradientMap: getToonGradient() });
+  const mat = new THREE.MeshPhongMaterial({ color: opts.color ?? 0xe97a22, shininess: 58, specular: 0x6a4526 });
   const mesh = new THREE.Mesh(assets.geoms.get('Ball'), mat);
   mesh.name = 'Ball';
   return mesh;
@@ -1154,12 +1202,13 @@ export function makeOutlineGeometry(geom, thickness = 0.014) {
 /** 释放一套 rig 的独立几何 / 材质（共享几何 assets 不销毁） */
 export function disposePlayerRig(rig) {
   if (!rig) return;
+  _outlineRigs.delete(rig);
   if (rig.root && rig.root.parent) rig.root.parent.remove(rig.root);
   rig.root.traverse((o) => {
     if (!o.isMesh) return;
     if (o.geometry) o.geometry.dispose();
-    // 顶点色 toon 是共享材质，只释放号码贴图这类实例材质
-    if (o.material && o.material !== getVertexColorToon()) {
+    // 共享材质只释放实例拥有的号码贴图等材质
+    if (o.material && o.material !== getVertexColorToon() && o.material !== getPlayerOutlineMaterial()) {
       if (o.material.map && o.material.userData && o.material.userData.ownsMap) o.material.map.dispose();
       o.material.dispose();
     }
@@ -1172,7 +1221,7 @@ export function createPlayerMaterials(opts = {}) {
   const gradientMap = opts.gradientMap || getToonGradient();
   const mats = {};
   for (const matName of Object.keys(MATERIAL_SLOTS)) {
-    mats[matName] = new THREE.MeshToonMaterial({ color: palette[MATERIAL_SLOTS[matName]], gradientMap });
+    mats[matName] = new THREE.MeshPhongMaterial({ color: palette[MATERIAL_SLOTS[matName]], shininess: 30, specular: 0x333333 });
   }
   return mats;
 }

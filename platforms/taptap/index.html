@@ -116,57 +116,75 @@
       </div>
 
       <!-- 标题菜单 -->
-      <div id="overlay-title" class="overlay">
-        <div class="menu-card title-card">
-          <div class="logo-wrap">
-            <div class="logo-ball"><i></i><i></i><i></i></div>
-            <div>
-              <h1 class="logo">BOUNCE</h1>
-              <div class="logo-sub">3V3 ARCADE HOOPS</div>
+      <div id="overlay-title" class="overlay title-overlay">
+        <div class="title-shell">
+          <div class="title-hero">
+            <div class="title-badge">原创 3V3 街机篮球</div>
+            <div class="logo-wrap">
+              <div class="logo-ball"><i></i><i></i><i></i></div>
+              <div class="logo-lockup">
+                <h1 class="logo">BOUNCE</h1>
+                <div class="logo-sub">3V3 ARCADE HOOPS</div>
+              </div>
             </div>
-          </div>
-          <p class="tagline">控制松林 <b>11 号</b>，在主场打爆赤岩火狐！</p>
-
-          <div class="diff-row">
-            <span class="diff-label">难度</span>
-            <div class="seg" id="diff-seg">
-              <button data-diff="easy">简单</button>
-              <button data-diff="normal" class="active">普通</button>
-              <button data-diff="hard">困难</button>
+            <div class="title-vs">
+              <span class="vs-team pne"><i>PNE</i> 松林</span>
+              <span class="vs-x">VS</span>
+              <span class="vs-team fox"><i>FOX</i> 火狐</span>
             </div>
-          </div>
-
-          <div class="diff-row quality-row">
-            <span class="diff-label">画质</span>
-            <div class="seg" data-quality-seg>
-              <button data-q="auto" class="active">自动</button>
-              <button data-q="high">高</button>
-              <button data-q="med">中</button>
-              <button data-q="low">低</button>
-            </div>
-          </div>
-          <div class="quality-desc" data-quality-desc>按设备性能自动选择，推荐</div>
-
-          <button id="btn-start" class="cta">开始比赛 <span>▶</span></button>
-
-          <div class="controls-grid">
-            <div>
-              <div class="cg-head">移动</div>
-              <div class="cg-body"><kbd>WASD</kbd> / <kbd>方向键</kbd> / 摇杆</div>
-            </div>
-            <div>
-              <div class="cg-head">投篮 · 抢断</div>
-              <div class="cg-body"><kbd>空格</kbd> / <kbd>J</kbd> 按住蓄力，绿区松手；防守时变抢断</div>
-            </div>
-            <div>
-              <div class="cg-head">传球 / 切人</div>
-              <div class="cg-body"><kbd>E</kbd>/<kbd>K</kbd> 传球 / <kbd>F</kbd> 切人 / <kbd>Shift</kbd> 冲刺</div>
+            <p class="tagline">控制松林 <b>11 号</b>，在主场打爆赤岩火狐！</p>
+            <div class="title-feature-row">
+              <span>4 节 × 40 秒</span>
+              <span>金球加时</span>
+              <span>火热手感</span>
+              <span>暴扣慢动作</span>
             </div>
           </div>
 
-          <div class="title-foot">
-            <span>原创 3D 街机篮球 · Three.js 程序化生成</span>
-            <span id="record-text">战绩 0 胜 0 负</span>
+          <div class="title-panel">
+            <div class="panel-row">
+              <span class="diff-label">难度</span>
+              <div class="seg" id="diff-seg">
+                <button data-diff="easy">简单</button>
+                <button data-diff="normal" class="active">普通</button>
+                <button data-diff="hard">困难</button>
+              </div>
+            </div>
+
+            <div class="panel-row quality-row">
+              <span class="diff-label">画质</span>
+              <div class="seg" data-quality-seg>
+                <button data-q="auto" class="active">自动</button>
+                <button data-q="high">高</button>
+                <button data-q="med">中</button>
+                <button data-q="low">低</button>
+              </div>
+            </div>
+            <div class="quality-desc" data-quality-desc>按设备性能自动选择，推荐</div>
+
+            <button id="btn-start" class="cta title-start">
+              <span class="cta-main">开始比赛</span><span class="cta-go">▶</span>
+            </button>
+
+            <div class="controls-grid">
+              <div>
+                <div class="cg-head">移动</div>
+                <div class="cg-body"><kbd>WASD</kbd> / <kbd>方向键</kbd> / 摇杆</div>
+              </div>
+              <div>
+                <div class="cg-head">投篮 · 抢断</div>
+                <div class="cg-body"><kbd>空格</kbd> / <kbd>J</kbd> 按住蓄力，绿区松手；防守时变抢断</div>
+              </div>
+              <div>
+                <div class="cg-head">传球 / 切人</div>
+                <div class="cg-body"><kbd>E</kbd>/<kbd>K</kbd> 传球 · <kbd>F</kbd> 切人 · <kbd>Shift</kbd> 冲刺</div>
+              </div>
+            </div>
+
+            <div class="title-foot">
+              <span>原创 3D 街机篮球 · Three.js 程序化生成</span>
+              <span id="record-text">战绩 0 胜 0 负</span>
+            </div>
           </div>
         </div>
       </div>

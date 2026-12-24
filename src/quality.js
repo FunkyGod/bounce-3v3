@@ -6,6 +6,7 @@
  */
 
 import { getItem, setItem } from './storage.js';
+import { setPlayerOutlineEnabled } from './models.js';
 
 export const QUALITY_KEY = 'bounce-quality';
 
@@ -22,6 +23,7 @@ export const TIERS = {
     lights: 4,
     fog: [30, 80],
     vignette: true,
+    outlines: true,
   },
   med: {
     key: 'med',
@@ -35,6 +37,7 @@ export const TIERS = {
     lights: 3,
     fog: [28, 72],
     vignette: true,
+    outlines: true,
   },
   low: {
     key: 'low',
@@ -48,6 +51,7 @@ export const TIERS = {
     lights: 2,
     fog: [26, 64],
     vignette: false,
+    outlines: false,
   },
 };
 
@@ -220,6 +224,11 @@ class QualityManager {
         if (g.arena && typeof g.arena.setQuality === 'function') g.arena.setQuality(tier);
       } catch (e) {
         console.warn('[quality] arena.setQuality failed', e);
+      }
+      try {
+        setPlayerOutlineEnabled(tier.outlines !== false);
+      } catch (e) {
+        console.warn('[quality] outline toggle failed', e);
       }
     }
     this._emit();

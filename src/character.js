@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createNumberTexture, createShadowTexture, createP1Texture, createGlowTexture } from './textures.js';
-import { createPlayerRig, disposePlayerRig } from './models.js';
+import { createPlayerRig, disposePlayerRig, getPlayerOutlineMaterial, makeOutlineGeometry } from './models.js';
 
 /* ---------------- Forma 模型接入（Wave 2B） ----------------
  * 异步加载 Forma v2 球员模型并替换程序化身体；加载失败/无网络时保留程序化模型。
@@ -36,7 +36,7 @@ let P1_TEX = null;
 let VC_TOON = null;
 let VC_BASIC = null;
 function toonVC() {
-  if (!VC_TOON) VC_TOON = new THREE.MeshToonMaterial({ vertexColors: true });
+  if (!VC_TOON) VC_TOON = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 30, specular: 0x333333 });
   return VC_TOON;
 }
 function basicVC() {
@@ -133,11 +133,22 @@ export function buildPlayerRig(roster, teamId, teamConf, index) {
 
   /* ---- 躯干（body 组局部坐标） ---- */
   const body = [
-    part(new THREE.CylinderGeometry(0.235, 0.265, 0.24, 14), shorts, [0, 0.47, 0], [0, 0, 0], [1, 1, 0.82]),
-    part(new THREE.BoxGeometry(0.035, 0.2, 0.2), trim, [-0.252, 0.47, 0]),
-    part(new THREE.BoxGeometry(0.035, 0.2, 0.2), trim, [0.252, 0.47, 0]),
-    part(new THREE.CapsuleGeometry(0.225, 0.2, 6, 14), jersey, [0, 0.77, 0], [0, 0, 0], [1, 1, 0.72]),
-    part(new THREE.TorusGeometry(0.115, 0.03, 6, 16), trim, [0, 0.985, 0], [Math.PI / 2, 0, 0]),
+    // 短裤 + 裤脚/腰头撞色边 + 侧条
+    part(new THREE.CylinderGeometry(0.235, 0.268, 0.24, 16), shorts, [0, 0.47, 0], [0, 0, 0], [1, 1, 0.82]),
+    part(new THREE.CylinderGeometry(0.272, 0.276, 0.032, 16), trim, [0, 0.365, 0], [0, 0, 0], [1, 1, 0.82]),
+    part(new THREE.CylinderGeometry(0.242, 0.246, 0.04, 16), trim, [0, 0.585, 0], [0, 0, 0], [1, 1, 0.82]),
+    part(new THREE.BoxGeometry(0.04, 0.22, 0.13), trim, [-0.25, 0.47, 0.01], [0, 0, -0.05]),
+    part(new THREE.BoxGeometry(0.04, 0.22, 0.13), trim, [0.25, 0.47, 0.01], [0, 0, 0.05]),
+    // 球衣 + 两侧撞色侧条 + 袖口/领口罗纹
+    part(new THREE.CapsuleGeometry(0.225, 0.2, 8, 18), jersey, [0, 0.77, 0], [0, 0, 0], [1, 1, 0.72]),
+    part(new THREE.BoxGeometry(0.028, 0.34, 0.115), trim, [-0.228, 0.77, 0], [0, 0, 0.04]),
+    part(new THREE.BoxGeometry(0.028, 0.34, 0.115), trim, [0.228, 0.77, 0], [0, 0, -0.04]),
+    part(new THREE.TorusGeometry(0.086, 0.022, 7, 16), trim, [-0.232, 0.955, 0], [0, 0, Math.PI / 2]),
+    part(new THREE.TorusGeometry(0.086, 0.022, 7, 16), trim, [0.232, 0.955, 0], [0, 0, Math.PI / 2]),
+    part(new THREE.TorusGeometry(0.118, 0.03, 7, 18), trim, [0, 0.995, 0], [Math.PI / 2, 0, 0]),
+    // V 领撞色
+    part(new THREE.BoxGeometry(0.028, 0.13, 0.022), trim, [-0.045, 0.925, 0.166], [0, 0, -0.42]),
+    part(new THREE.BoxGeometry(0.028, 0.13, 0.022), trim, [0.045, 0.925, 0.166], [0, 0, 0.42]),
   ];
 
   /* ---- 头部（head 组局部坐标，组位于 y=1.185） ---- */
@@ -149,18 +160,25 @@ export function buildPlayerRig(roster, teamId, teamConf, index) {
     part(new THREE.BoxGeometry(0.075, 0.018, 0.02), hair, [0.1, 0.092, 0.252], [0, 0, -0.12]),
   ];
   const style = roster.hairStyle;
+  // 鼻子：让侧脸/正面更有角色感
+  head.push(part(new THREE.SphereGeometry(0.04, 8, 8), skin, [0, -0.025, 0.292], [0, 0, 0], [0.85, 0.8, 0.75]));
   if (style === 'afro') {
     head.push(
-      part(new THREE.SphereGeometry(0.325, 16, 12), hair, [0, 0.085, -0.035], [0, 0, 0], [1.04, 0.92, 1.02])
+      part(new THREE.SphereGeometry(0.33, 18, 14), hair, [0, 0.085, -0.035], [0, 0, 0], [1.04, 0.94, 1.02]),
+      part(new THREE.SphereGeometry(0.16, 12, 10), hair, [-0.245, -0.03, 0.02], [0, 0, 0], [0.85, 1.05, 0.9]),
+      part(new THREE.SphereGeometry(0.16, 12, 10), hair, [0.245, -0.03, 0.02], [0, 0, 0], [0.85, 1.05, 0.9])
     );
   } else if (style === 'short') {
     head.push(
       part(
-        new THREE.SphereGeometry(0.302, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
+        new THREE.SphereGeometry(0.305, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.58),
         hair,
-        [0, 0.025, -0.01],
-        [-0.3, 0, 0]
-      )
+        [0, 0.025, -0.008],
+        [-0.32, 0, 0]
+      ),
+      // 鬓角
+      part(new THREE.BoxGeometry(0.035, 0.12, 0.055), hair, [-0.27, 0.035, 0.06], [0, 0, 0.08]),
+      part(new THREE.BoxGeometry(0.035, 0.12, 0.055), hair, [0.27, 0.035, 0.06], [0, 0, -0.08])
     );
   } else if (style === 'bald') {
     head.push(
@@ -169,12 +187,19 @@ export function buildPlayerRig(roster, teamId, teamConf, index) {
         hair,
         [0, 0, 0],
         [0.4, 0, 0]
-      )
+      ),
+      // 短胡茬
+      part(new THREE.TorusGeometry(0.15, 0.022, 6, 14, Math.PI), hair, [0, -0.085, 0.235], [0.2, 0, Math.PI])
     );
   }
   if (roster.accessory === 'headband') {
     head.push(
-      part(new THREE.TorusGeometry(0.282, 0.038, 8, 22), 0xffffff, [0, 0.075, 0], [Math.PI / 2 - 0.08, 0, 0], [1, 1, 0.92])
+      part(new THREE.TorusGeometry(0.284, 0.045, 8, 24), trim, [0, 0.092, 0], [Math.PI / 2 - 0.08, 0, 0], [1, 1, 0.92])
+    );
+  } else if (index === 0) {
+    // 每队核心戴队色护腕头带，强化核心辨识
+    head.push(
+      part(new THREE.TorusGeometry(0.19, 0.028, 8, 18, Math.PI), trim, [0, 0.24, 0.06], [0.35, 0, 0], [1, 1, 1])
     );
   }
 
@@ -189,7 +214,11 @@ export function buildPlayerRig(roster, teamId, teamConf, index) {
   const makeArm = () => [
     part(new THREE.CapsuleGeometry(0.072, 0.24, 5, 10), skin, [0, -0.17, 0]),
     part(new THREE.SphereGeometry(0.082, 10, 8), skin, [0, -0.36, 0]),
-    part(new THREE.TorusGeometry(0.075, 0.024, 6, 12), trim, [0, -0.29, 0], [Math.PI / 2, 0, 0]),
+    // 短袖球衣袖管 + 袖口撞色
+    part(new THREE.CylinderGeometry(0.09, 0.102, 0.15, 12), jersey, [0, -0.065, 0]),
+    part(new THREE.TorusGeometry(0.096, 0.022, 6, 14), trim, [0, -0.14, 0], [Math.PI / 2, 0, 0]),
+    // 护腕
+    part(new THREE.TorusGeometry(0.076, 0.03, 7, 14), trim, [0, -0.285, 0], [Math.PI / 2, 0, 0]),
   ];
   const armL = makeArm();
   const armR = makeArm();
@@ -197,9 +226,15 @@ export function buildPlayerRig(roster, teamId, teamConf, index) {
   /* ---- 腿（leg 组局部坐标，组位于髋部） ---- */
   const makeLeg = () => [
     part(new THREE.CapsuleGeometry(0.088, 0.2, 5, 10), skin, [0, -0.17, 0]),
+    // 球袜 + 队色袜口
+    part(new THREE.CylinderGeometry(0.086, 0.092, 0.11, 10), 0xf4f4f4, [0, -0.265, 0]),
+    part(new THREE.TorusGeometry(0.09, 0.02, 6, 12), teamConf.color, [0, -0.222, 0], [Math.PI / 2, 0, 0]),
+    // 球鞋：鞋面 + 队色拼块 + 鞋跟 + 鞋底
     part(new THREE.BoxGeometry(0.19, 0.13, 0.31), shoe, [0, -0.355, 0.05]),
     part(new THREE.SphereGeometry(0.095, 10, 8), shoe, [0, -0.355, 0.19], [0, 0, 0], [1, 0.68, 1]),
     part(new THREE.BoxGeometry(0.2, 0.045, 0.36), sole, [0, -0.415, 0.07]),
+    part(new THREE.BoxGeometry(0.2, 0.055, 0.11), teamConf.color, [0, -0.348, 0.12]),
+    part(new THREE.BoxGeometry(0.14, 0.075, 0.03), teamConf.color, [0, -0.33, -0.105]),
   ];
   const legL = makeLeg();
   const legR = makeLeg();
@@ -281,6 +316,7 @@ export class Character {
 
     // 躯干 + 球衣号码（号码保持原贴图平面）
     assembleGroup(this.body, rig.body, vcToon);
+    this._addOutline(this.body, 0.02);
     const numTex = createNumberTexture(roster.number, '#ffffff', teamId === 'BOS' ? '#063a22' : '#4a0c0c');
     const numMat = new THREE.MeshBasicMaterial({
       map: numTex,
@@ -306,6 +342,7 @@ export class Character {
     this.head.position.y = 1.185;
     this.body.add(this.head);
     assembleGroup(this.head, rig.head, vcToon);
+    this._addOutline(this.head, 0.018);
     assembleGroup(this.head, rig.eyes, basicVC());
 
     // 手臂
@@ -361,6 +398,18 @@ export class Character {
 
     // 异步接入 Forma 模型（不阻塞构造；成功后替换程序化身体，失败静默保留程序化版）
     this._loadForma(roster);
+  }
+
+  /** 给组内主网格加一层外扩描边（街机卡通轮廓），共享描边材质 */
+  _addOutline(group, thickness) {
+    const main = group.children.find((c) => c.isMesh);
+    if (!main || !main.geometry) return;
+    const om = new THREE.Mesh(
+      makeOutlineGeometry(main.geometry, thickness),
+      getPlayerOutlineMaterial()
+    );
+    om.userData.isOutline = true;
+    group.add(om);
   }
 
   /* ---------------- Forma 模型接入 ---------------- */

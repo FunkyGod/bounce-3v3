@@ -1,11 +1,14 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COURT } from './config.js';
 import {
   createFloorTexture,
   createBannerTexture,
+  createBannerStripTexture,
   createSmallBannerTexture,
   createBackboardTexture,
   createNetTexture,
+  createTifoTexture,
 } from './textures.js';
 import { loadArenaProps, disposeArenaProps } from './arenaProps.js';
 
@@ -21,10 +24,11 @@ export function buildArena(scene) {
 
   /* ---------------- 地板 ---------------- */
   const floorBaseTex = createFloorTexture(2048);
+  floorBaseTex.anisotropy = 8;
   const floorMat = new THREE.MeshStandardMaterial({
     map: floorBaseTex,
-    roughness: 0.42,
-    metalness: 0.06,
+    roughness: 0.33,
+    metalness: 0.09,
   });
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(COURT.floorHalfX * 2, COURT.floorHalfZ * 2),
@@ -60,15 +64,18 @@ export function buildArena(scene) {
   group.add(darkFloor);
 
   /* ---------------- 灯光（暗场：美术 B 参数） ---------------- */
-  const hemi = new THREE.HemisphereLight(0x9fb8ff, 0x241a12, 0.35);
-  const key = new THREE.DirectionalLight(0xfff1dc, 2.2);
+  const hemi = new THREE.HemisphereLight(0x9fb8ff, 0x241a12, 0.32);
+  const key = new THREE.DirectionalLight(0xfff0d8, 2.18);
   key.position.set(4, 16, 10);
   key.target.position.set(0, 0, 0);
-  const fill = new THREE.DirectionalLight(0x9ec4ff, 0.25);
+  const fill = new THREE.DirectionalLight(0x9ec4ff, 0.24);
   fill.position.set(-10, 9, -10);
-  const warm = new THREE.PointLight(0xffd9a0, 10, 40, 1.8);
+  const warm = new THREE.PointLight(0xffd49a, 9, 42, 1.8);
   warm.position.set(0, 9, 6);
-  scene.add(hemi, key, key.target, fill, warm);
+  const rim = new THREE.DirectionalLight(0x63b4ff, 0.6);
+  rim.position.set(-9, 7, -13);
+  rim.target.position.set(0, 1.2, 2);
+  scene.add(hemi, key, key.target, fill, warm, rim, rim.target);
 
   /* ---------------- 篮架 ---------------- */
   const hoops = {
@@ -80,14 +87,14 @@ export function buildArena(scene) {
   /* ---------------- 观众席 ---------------- */
   const crowd = buildStands(group, scene);
 
-  /* ---------------- 中圈大聚光灯感（地面光斑） ---------------- */
+  /* ---------------- 中圈大聚光灯感（地面光斑 + 冷暖色光） ---------------- */
   const glowTex = makeSpotTexture();
   const spot = new THREE.Mesh(
     new THREE.PlaneGeometry(30, 17),
     new THREE.MeshBasicMaterial({
       map: glowTex,
       transparent: true,
-      opacity: 0.18,
+      opacity: 0.2,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
@@ -96,8 +103,38 @@ export function buildArena(scene) {
   spot.position.set(0, 0.035, 0.4);
   group.add(spot);
 
+  const floorColor = new THREE.Mesh(
+    new THREE.PlaneGeometry(34, 18),
+    new THREE.MeshBasicMaterial({
+      map: makeFloorColorTexture(),
+      transparent: true,
+      opacity: 0.22,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    })
+  );
+  floorColor.rotation.x = -Math.PI / 2;
+  floorColor.position.set(0, 0.032, 1.0);
+  group.add(floorColor);
+
+  // 看台后方灯带 + 场馆光雾（单面片，0 额外光照开销）
+  const backGlow = new THREE.Mesh(
+    new THREE.PlaneGeometry(54, 18),
+    new THREE.MeshBasicMaterial({
+      map: makeArenaBackdropTexture(),
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    })
+  );
+  backGlow.position.set(0, 6.4, -25.55);
+  group.add(backGlow);
+
   scene.background = new THREE.Color(BG_COLOR);
-  scene.fog = new THREE.Fog(BG_COLOR, 30, 80);
+  scene.fog = new THREE.Fog(BG_COLOR, 26, 72);
 
   /* ---------------- Forma 场边道具 + 裁判（异步加载，失败静默降级） ---------------- */
   let arenaProps = null;
@@ -126,15 +163,16 @@ export function buildArena(scene) {
   function setQuality(tier) {
     if (!tier) return;
     loadPropsForTier(tier);
-    // 灯：高 4（hemi+key+fill+warm）/ 中 3（去 warm）/ 低 2（再减 fill）
+    // 灯：高 5（hemi+key+fill+warm+rim）/ 中 4（去 warm）/ 低 3（再减 fill，保留 rim 轮廓光）
     const n = tier.lights ?? 4;
     fill.visible = n >= 3;
     warm.visible = n >= 4;
     hemi.visible = true;
     key.visible = true;
+    rim.visible = true;
 
     if (scene.fog) {
-      const f = tier.fog || [30, 80];
+      const f = tier.fog || [26, 72];
       scene.fog.near = f[0];
       scene.fog.far = f[1];
     }
@@ -158,7 +196,7 @@ export function buildArena(scene) {
     group,
     hoops,
     crowd,
-    lights: { hemi, key, fill, warm },
+    lights: { hemi, key, fill, warm, rim },
     floor,
     spot,
     setQuality,
@@ -345,12 +383,23 @@ function buildStands(group, scene) {
   const firstZ = -11.75;
   const rowY = (r) => 0.52 + r * 0.43;
 
+  // 看台阶梯合并成 2 个网格（前 / 后区），保持视觉不变，减少 draw call
+  const frontStepGeos = [];
+  const upperStepGeos = [];
   for (let r = 0; r < TOTAL_ROWS; r++) {
     const z = firstZ - r * rowGap;
     const h = r * 0.43 + 0.52;
-    const step = new THREE.Mesh(new THREE.BoxGeometry(42, h, rowGap + 0.02), r < FRONT_ROWS ? stepMat : stepMat2);
-    step.position.set(0, h / 2, z);
-    group.add(step);
+    const geo = new THREE.BoxGeometry(42, h, rowGap + 0.02);
+    geo.translate(0, h / 2, z);
+    (r < FRONT_ROWS ? frontStepGeos : upperStepGeos).push(geo);
+  }
+  for (const [geos, mat] of [
+    [frontStepGeos, stepMat],
+    [upperStepGeos, stepMat2],
+  ]) {
+    const merged = mergeGeometries(geos, false);
+    geos.forEach((g) => g.dispose());
+    if (merged) group.add(new THREE.Mesh(merged, mat));
   }
   // 看台后墙 & 两侧暗墙
   const backWall = new THREE.Mesh(
@@ -368,32 +417,36 @@ function buildStands(group, scene) {
   rail.position.set(0, 1.02, firstZ - rowGap * 0.5);
   group.add(rail);
 
-  /* ---- LED 广告牌：红蓝交替（画布 1024×208 ≈ 4.92:1 → 板面 4.82 × 1.00） ---- */
-  const bannerMatRed = new THREE.MeshBasicMaterial({
-    map: createBannerTexture('BOUNCE', 'red'),
-    toneMapped: false,
-  });
-  const bannerMatBlue = new THREE.MeshBasicMaterial({
-    map: createBannerTexture('BOUNCE', 'blue'),
-    toneMapped: false,
-  });
-  const bannerW = 4.82;
+  /* ---- LED 广告带：整条单贴图平面（红蓝交替 + 发光描边，减少 draw call） ---- */
   const bannerH = 1.0;
   const bannerY = 1.36;
   const bannerZ = -10.42;
   const segW = 4.9;
   const segCount = 8;
+  const stripW = segCount * segW - 0.12;
+  const bannerTex = createBannerStripTexture(segCount);
+  const bannerMat = new THREE.MeshBasicMaterial({ map: bannerTex, toneMapped: false });
+  const bannerStrip = new THREE.Mesh(new THREE.PlaneGeometry(stripW, bannerH), bannerMat);
+  bannerStrip.position.set(0, bannerY, bannerZ);
+  group.add(bannerStrip);
+  // 广告带柔光层（放大一圈、叠加混合，营造 LED 发光溢出）
+  const bannerGlow = new THREE.Mesh(
+    new THREE.PlaneGeometry(stripW + 0.5, bannerH + 0.4),
+    new THREE.MeshBasicMaterial({
+      map: bannerTex,
+      transparent: true,
+      opacity: 0.22,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    })
+  );
+  bannerGlow.position.set(0, bannerY, bannerZ + 0.01);
+  group.add(bannerGlow);
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x0a0e14, roughness: 0.8 });
-  for (let i = 0; i < segCount; i++) {
-    const x = -segCount * segW * 0.5 + segW * 0.5 + i * segW;
-    const mat = i % 2 ? bannerMatBlue : bannerMatRed;
-    const b = new THREE.Mesh(new THREE.PlaneGeometry(bannerW, bannerH), mat);
-    b.position.set(x, bannerY, bannerZ);
-    group.add(b);
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(segW - 0.04, bannerH + 0.1, 0.12), frameMat);
-    frame.position.set(x, bannerY, bannerZ - 0.08);
-    group.add(frame);
-  }
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(segCount * segW, bannerH + 0.14, 0.12), frameMat);
+  frame.position.set(0, bannerY, bannerZ - 0.08);
+  group.add(frame);
   // 广告牌底座（深绿色挡板）
   const barrier = new THREE.Mesh(
     new THREE.BoxGeometry(40, 0.82, 0.3),
@@ -411,11 +464,30 @@ function buildStands(group, scene) {
   group.add(nearBarrier);
   const nearBannerTex = createSmallBannerTexture('BOUNCE · 3V3');
   const nearBannerMat = new THREE.MeshBasicMaterial({ map: nearBannerTex, toneMapped: false });
+  const nearGeos = [];
   for (const x of [-12, -4, 4, 12]) {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.36), nearBannerMat);
-    p.position.set(x, 0.26, 10.38);
-    p.rotation.y = Math.PI;
-    group.add(p);
+    const geo = new THREE.PlaneGeometry(2.6, 0.36);
+    const m = new THREE.Matrix4()
+      .makeRotationY(Math.PI)
+      .setPosition(x, 0.26, 10.38);
+    geo.applyMatrix4(m);
+    nearGeos.push(geo);
+  }
+  const nearMerged = mergeGeometries(nearGeos, false);
+  nearGeos.forEach((g) => g.dispose());
+  if (nearMerged) group.add(new THREE.Mesh(nearMerged, nearBannerMat));
+
+  // 看台应援横幅（Tifo）：主队松林 / 客队火狐，位于 LED 广告带上方
+  const tifoDefs = [
+    { kind: 'PNE', x: -8.2, rot: 0.014 },
+    { kind: 'FOX', x: 8.2, rot: -0.014 },
+  ];
+  for (const t of tifoDefs) {
+    const mat = new THREE.MeshBasicMaterial({ map: createTifoTexture(t.kind), toneMapped: false });
+    const banner = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.3), mat);
+    banner.position.set(t.x, 2.62, -10.44);
+    banner.rotation.z = t.rot;
+    group.add(banner);
   }
 
   // 底线后方两侧的广告牌/座位区（简化）
@@ -430,8 +502,9 @@ function buildStands(group, scene) {
   const frontSeats = [];
   const rearSeats = [];
   const shirtColors = [
-    '#e94b4b', '#f2c14e', '#4d8ef7', '#ffffff', '#f28c3a', '#8f6cf0', '#4fd18b', '#f26ca7',
-    '#ffd9a0', '#62c6e8', '#c9d4e0', '#eae2c8',
+    '#0e6b3a', '#12834a', '#0a4b2c', '#1b9b5a', '#0f5a37',
+    '#a31c24', '#d02a32', '#7a1218', '#b8232c',
+    '#ffffff', '#e9e5d8', '#f0c24a', '#2d6fc4', '#1a2432',
   ];
   const skins = ['#e8b48c', '#d49a6a', '#b67b4e', '#8a5a36', '#6b4226', '#f2c9a5'];
   const hairColors = ['#1a1410', '#3a2415', '#6a4424', '#c9a35a', '#2b2b2b', '#a8a8a8'];
@@ -484,6 +557,48 @@ function buildStands(group, scene) {
     }
   }
 
+  // 观众席里的相机闪光 / 手机灯点（单个 Points，1 次 draw call）
+  const flashCount = 90;
+  const flashPos = new Float32Array(flashCount * 3);
+  const flashCol = new Float32Array(flashCount * 3);
+  const flashSeat = [];
+  for (let i = 0; i < flashCount; i++) {
+    const row = Math.min(TOTAL_ROWS - 1, 1 + Math.floor(Math.random() * (TOTAL_ROWS - 1)));
+    const seat = {
+      x: (Math.random() - 0.5) * 37,
+      y: rowY(row) + 0.95 + Math.random() * 0.25,
+      z: firstZ - row * rowGap + 0.35,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.5 + Math.random() * 1.4,
+      power: Math.random() < 0.18 ? 1 : 0.12 + Math.random() * 0.25,
+    };
+    flashSeat.push(seat);
+    flashPos[i * 3] = seat.x;
+    flashPos[i * 3 + 1] = seat.y;
+    flashPos[i * 3 + 2] = seat.z;
+    flashCol[i * 3] = 1;
+    flashCol[i * 3 + 1] = 0.94;
+    flashCol[i * 3 + 2] = 0.82;
+  }
+  const flashGeo = new THREE.BufferGeometry();
+  flashGeo.setAttribute('position', new THREE.BufferAttribute(flashPos, 3));
+  flashGeo.setAttribute('color', new THREE.BufferAttribute(flashCol, 3));
+  const flashMat = new THREE.PointsMaterial({
+    map: makeFlashTexture(),
+    size: 0.62,
+    sizeAttenuation: true,
+    transparent: true,
+    opacity: 0.9,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    vertexColors: true,
+    toneMapped: false,
+  });
+  const flashes = new THREE.Points(flashGeo, flashMat);
+  flashes.frustumCulled = false;
+  flashes.renderOrder = 4;
+  scene.add(flashes);
+
   const materials = {
     body: new THREE.MeshLambertMaterial({ color: 0xffffff }),
     head: new THREE.MeshLambertMaterial({ color: 0xffffff }),
@@ -513,6 +628,10 @@ function buildStands(group, scene) {
   const dummy = new THREE.Object3D();
   const tmpColor = new THREE.Color();
 
+  const stickGeo = new THREE.CapsuleGeometry(0.042, 0.36, 3, 6);
+  const stickMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const stickColors = ['#12834a', '#1b9b5a', '#0e6b3a', '#ffd34d', '#ffffff', '#d02a32', '#a31c24', '#ffd34d'];
+
   function makeSet(seats, dynamic) {
     const n = seats.length;
     const bodies = new THREE.InstancedMesh(bodyGeo, materials.body, n);
@@ -527,10 +646,28 @@ function buildStands(group, scene) {
     heads.frustumCulled = false;
     hairs.frustumCulled = false;
 
+    let sticks = null;
+    if (dynamic) {
+      // 前排球迷手持应援棒（泡沫棒），1 个 InstancedMesh 一次绘制
+      sticks = new THREE.InstancedMesh(stickGeo, stickMat, n);
+      sticks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      sticks.frustumCulled = false;
+      for (let i = 0; i < n; i++) {
+        const s = seats[i];
+        s.hasStick = Math.random() < 0.62;
+        s.stickDir = Math.random() < 0.5 ? -1 : 1;
+        s.stickPhase = s.phase + Math.random() * 1.5;
+        tmpColor.set(stickColors[(Math.random() * stickColors.length) | 0]);
+        sticks.setColorAt(i, tmpColor);
+      }
+      if (sticks.instanceColor) sticks.instanceColor.needsUpdate = true;
+      scene.add(sticks);
+    }
+
     for (let i = 0; i < n; i++) {
       const s = seats[i];
       tmpColor.set(s.shirt);
-      if (!s.front) tmpColor.multiplyScalar(0.85);
+      if (!s.front) tmpColor.multiplyScalar(0.58);
       bodies.setColorAt(i, tmpColor);
       tmpColor.set(s.skin);
       heads.setColorAt(i, tmpColor);
@@ -542,7 +679,24 @@ function buildStands(group, scene) {
     if (hairs.instanceColor) hairs.instanceColor.needsUpdate = true;
 
     scene.add(bodies, heads, hairs);
-    return { seats, n, bodies, heads, hairs, bodyGeo };
+    return { seats, n, bodies, heads, hairs, bodyGeo, sticks };
+  }
+
+  function poseSticks(set, time, hype) {
+    if (!set.sticks) return;
+    const { seats, n } = set;
+    const lim = Math.min(n, shownFront);
+    for (let i = 0; i < lim; i++) {
+      const s = seats[i];
+      const sc = s.scale;
+      const active = s.hasStick ? 1 : 0;
+      dummy.position.set(s.x + 0.24 * s.stickDir * sc, s.y + (1.02 + 0.28 * active) * sc, s.z + 0.16);
+      dummy.rotation.set(0.18, 0, s.stickDir * (0.28 + Math.sin(time * 5.2 + s.stickPhase) * (0.28 + hype * 0.4)) * active);
+      dummy.scale.set(active ? sc : 0.0001, active ? sc : 0.0001, active ? sc : 0.0001);
+      dummy.updateMatrix();
+      set.sticks.setMatrixAt(i, dummy.matrix);
+    }
+    set.sticks.instanceMatrix.needsUpdate = true;
   }
 
   function setPose(set, s, i, hop) {
@@ -580,6 +734,7 @@ function buildStands(group, scene) {
   // 当前档位下实际显示数量（前排优先）
   let shownFront = frontSet.n;
   let shownRear = rearSet.n;
+  poseSticks(frontSet, 0, 0);
 
   function setCount(set, count) {
     set.bodies.count = count;
@@ -589,6 +744,10 @@ function buildStands(group, scene) {
     set.bodies.visible = !hide;
     set.heads.visible = !hide;
     set.hairs.visible = !hide;
+    if (set.sticks) {
+      set.sticks.count = count;
+      set.sticks.visible = !hide;
+    }
   }
   setCount(frontSet, shownFront);
   setCount(rearSet, shownRear);
@@ -615,6 +774,28 @@ function buildStands(group, scene) {
   let t = 0;
   let acc = 0;
   let bouncing = false;
+  let flashAcc = 0;
+  let stickT = 0;
+  let stickAcc = 0;
+
+  function updateFlashes(dt, hype) {
+    flashAcc += dt;
+    if (flashAcc < 0.11) return;
+    const step = Math.min(flashAcc, 0.4);
+    flashAcc = 0;
+    const boost = 0.55 + Math.min(Math.max(hype, 0), 1) * 0.55;
+    const arr = flashGeo.attributes.color.array;
+    for (let i = 0; i < flashCount; i++) {
+      const s = flashSeat[i];
+      const pulse = Math.pow(Math.max(0, Math.sin((t + s.phase) * s.speed * 3.2)), 12);
+      const v = Math.max(0.04, (s.power * (0.35 + pulse * 2.2)) * boost * Math.min(1, step * 9));
+      // 相机闪光偏冷白，保留少量暖色
+      arr[i * 3] = Math.min(1.5, arr[i * 3] * 0.72 + v);
+      arr[i * 3 + 1] = Math.min(1.45, arr[i * 3 + 1] * 0.72 + v * 0.96);
+      arr[i * 3 + 2] = Math.min(1.5, arr[i * 3 + 2] * 0.72 + v * 0.9);
+    }
+    flashGeo.attributes.color.needsUpdate = true;
+  }
 
   function writeFrontBob(bob) {
     const { seats, n } = frontSet;
@@ -645,7 +826,14 @@ function buildStands(group, scene) {
     setTier,
     update(dt, hype) {
       const bob = Math.min(Math.max(hype, 0), 1);
+      updateFlashes(dt, bob);
       const want = bob > HYPE_MIN;
+      stickT += dt;
+      stickAcc += dt;
+      if (stickAcc >= 1 / 16) {
+        stickAcc = 0;
+        poseSticks(frontSet, stickT, bob);
+      }
       if (!want) {
         if (bouncing) {
           bouncing = false;
@@ -674,6 +862,89 @@ function makeSpotTexture() {
   grad.addColorStop(1, 'rgba(255,240,210,0)');
   g.fillStyle = grad;
   g.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c);
+  return t;
+}
+
+
+function makeFloorColorTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 512, 256);
+  // 左侧冷蓝（FOX） / 右侧暖橙（PNE）的球馆色光
+  const cool = g.createRadialGradient(96, 140, 4, 96, 140, 180);
+  cool.addColorStop(0, 'rgba(50,130,255,0.22)');
+  cool.addColorStop(0.45, 'rgba(30,80,200,0.08)');
+  cool.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = cool;
+  g.fillRect(0, 0, 512, 256);
+  const warm = g.createRadialGradient(420, 128, 4, 420, 128, 180);
+  warm.addColorStop(0, 'rgba(255,112,32,0.25)');
+  warm.addColorStop(0.45, 'rgba(255,90,20,0.09)');
+  warm.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = warm;
+  g.fillRect(0, 0, 512, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function makeArenaBackdropTexture() {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 384;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 1024, 384);
+  // 上沿暖色光雾
+  const haze = g.createLinearGradient(0, 0, 0, 384);
+  haze.addColorStop(0, 'rgba(120,165,255,0.14)');
+  haze.addColorStop(0.28, 'rgba(255,170,80,0.11)');
+  haze.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = haze;
+  g.fillRect(0, 0, 1024, 384);
+  // 顶部场馆灯：一排发光灯珠 + 光晕
+  const bulbs = [70, 190, 320, 450, 574, 704, 834, 954];
+  for (let i = 0; i < bulbs.length; i++) {
+    const x = bulbs[i], y = 30;
+    const glow = g.createRadialGradient(x, y, 2, x, y, 58);
+    glow.addColorStop(0, 'rgba(255,248,225,0.95)');
+    glow.addColorStop(0.18, 'rgba(255,225,165,0.55)');
+    glow.addColorStop(0.5, 'rgba(255,170,80,0.18)');
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = glow;
+    g.fillRect(x - 60, y - 60, 120, 120);
+    g.fillStyle = 'rgba(255,252,240,0.98)';
+    g.beginPath();
+    g.arc(x, y, 6.5, 0, Math.PI * 2);
+    g.fill();
+    // 灯架横梁
+    g.fillStyle = 'rgba(180,200,230,0.45)';
+    g.fillRect(x - 20, y - 12, 40, 4);
+  }
+  // 两条细灯带，增加球馆纵深
+  g.fillStyle = 'rgba(90,150,255,0.35)';
+  g.fillRect(0, 86, 1024, 4);
+  g.fillStyle = 'rgba(255,130,45,0.28)';
+  g.fillRect(0, 96, 1024, 2);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function makeFlashTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(32, 32, 1, 32, 32, 31);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.25, 'rgba(255,246,220,0.8)');
+  grad.addColorStop(0.6, 'rgba(255,220,160,0.22)');
+  grad.addColorStop(1, 'rgba(255,200,120,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
   const t = new THREE.CanvasTexture(c);
   return t;
 }

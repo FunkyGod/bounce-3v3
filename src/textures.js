@@ -478,6 +478,87 @@ export function createBannerPair(label = 'BOUNCE') {
   return [createBannerTexture(label, 'red'), createBannerTexture(label, 'blue')];
 }
 
+
+/** 整条 LED 广告带（单平面贴图，替代 8 块独立 Plane，减少 draw call 并可做整体发光） */
+export function createBannerStripTexture(count = 8) {
+  const W = 2048;
+  const H = 64;
+  const [c, g] = canvasOf(W, H);
+  const segW = W / count;
+  for (let i = 0; i < count; i++) {
+    const blue = i % 2 === 1;
+    const x = i * segW;
+    const top = blue ? '#4b94ff' : '#ef4b42';
+    const main = blue ? '#2364d6' : '#c62d2a';
+    const bot = blue ? '#123989' : '#7e1418';
+    const grad = g.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, top);
+    grad.addColorStop(0.45, main);
+    grad.addColorStop(1, bot);
+    g.fillStyle = grad;
+    g.fillRect(x, 0, segW, H);
+    // 高光斜带
+    g.fillStyle = 'rgba(255,255,255,0.10)';
+    g.beginPath();
+    g.moveTo(x + segW * 0.08, 0);
+    g.lineTo(x + segW * 0.26, 0);
+    g.lineTo(x + segW * 0.16, H);
+    g.lineTo(x - 2, H);
+    g.closePath();
+    g.fill();
+    // LED 点阵
+    g.fillStyle = 'rgba(0,0,0,0.13)';
+    for (let px = x; px < x + segW; px += 4) g.fillRect(px, 0, 1, H);
+    for (let py = 0; py < H; py += 4) g.fillRect(x, py, segW, 1);
+    // 边框灯条
+    g.fillStyle = 'rgba(255,255,255,0.38)';
+    g.fillRect(x, 0, segW, 3);
+    g.fillStyle = 'rgba(0,0,0,0.28)';
+    g.fillRect(x, H - 4, segW, 4);
+    g.fillStyle = 'rgba(0,0,0,0.42)';
+    g.fillRect(x, 0, 2, H);
+    // 篮球图标
+    const cx = x + 27;
+    const cy = H / 2;
+    g.fillStyle = '#ff9a2e';
+    g.beginPath();
+    g.arc(cx, cy, 11, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = '#7a3306';
+    g.lineWidth = 1.8;
+    g.beginPath();
+    g.arc(cx, cy, 11, 0, Math.PI * 2);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(cx - 9, cy);
+    g.lineTo(cx + 9, cy);
+    g.moveTo(cx, cy - 11);
+    g.lineTo(cx, cy + 11);
+    g.stroke();
+    // 主标
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = 'italic 900 30px "Arial Black", "Helvetica Neue", sans-serif';
+    g.lineJoin = 'round';
+    g.strokeStyle = blue ? '#0b275f' : '#5c0c10';
+    g.lineWidth = 4;
+    const tx = x + segW * 0.54;
+    g.strokeText('BOUNCE', tx, cy + 1);
+    g.fillStyle = '#ffffff';
+    g.fillText('BOUNCE', tx, cy + 1);
+    g.font = 'italic 900 14px "Arial Black", "Helvetica Neue", sans-serif';
+    g.fillStyle = blue ? '#ffe37a' : '#ffe9a6';
+    g.fillText('3V3', x + segW - 19, cy + 8);
+  }
+  // 顶部整体柔光
+  const shine = g.createLinearGradient(0, 0, 0, H * 0.5);
+  shine.addColorStop(0, 'rgba(255,255,255,0.20)');
+  shine.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = shine;
+  g.fillRect(0, 0, W, H * 0.5);
+  return toTexture(c, { aniso: 8 });
+}
+
 /* 近侧围挡小横幅：768×106（≈7.25:1），对应 2.6×0.36 的板面 */
 export function createSmallBannerTexture(text = 'BOUNCE · 3V3') {
   const W = 768;
@@ -637,6 +718,151 @@ export function createGlowTexture(colorA = 'rgba(255,255,255,1)', colorB = 'rgba
   g.fillStyle = grad;
   g.fillRect(0, 0, 128, 128);
   return toTexture(c, { srgb: false, aniso: 2 });
+}
+
+
+/* 看台应援横幅（Tifo）：原创 PNE 松林 / FOX 火狐主题 */
+export function createTifoTexture(kind = 'PNE') {
+  const [c, g] = canvasOf(1024, 256);
+  const pne = kind === 'PNE';
+  const bg = g.createLinearGradient(0, 0, 1024, 256);
+  if (pne) {
+    bg.addColorStop(0, '#0a5c36');
+    bg.addColorStop(0.5, '#0f7f49');
+    bg.addColorStop(1, '#083f25');
+  } else {
+    bg.addColorStop(0, '#8f1219');
+    bg.addColorStop(0.5, '#c9202b');
+    bg.addColorStop(1, '#650c12');
+  }
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 1024, 256);
+
+  // 斜纹底纹
+  g.save();
+  g.globalAlpha = 0.14;
+  g.fillStyle = '#ffffff';
+  for (let i = -256; i < 1100; i += 96) {
+    g.beginPath();
+    g.moveTo(i, 0);
+    g.lineTo(i + 38, 0);
+    g.lineTo(i + 38 - 120, 256);
+    g.lineTo(i - 120, 256);
+    g.closePath();
+    g.fill();
+  }
+  g.restore();
+
+  // 布面褶皱明暗
+  for (let i = 0; i < 5; i++) {
+    const x = 120 + i * 200;
+    const fold = g.createLinearGradient(x - 34, 0, x + 34, 0);
+    fold.addColorStop(0, 'rgba(0,0,0,0)');
+    fold.addColorStop(0.45, 'rgba(0,0,0,0.2)');
+    fold.addColorStop(0.55, 'rgba(255,255,255,0.12)');
+    fold.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = fold;
+    g.fillRect(x - 34, 0, 68, 256);
+  }
+
+  // 边框
+  const accent = pne ? '#ffd34d' : '#ffd34d';
+  g.strokeStyle = accent;
+  g.lineWidth = 10;
+  g.strokeRect(10, 10, 1004, 236);
+  g.strokeStyle = 'rgba(255,255,255,0.55)';
+  g.lineWidth = 2;
+  g.strokeRect(24, 24, 976, 208);
+
+  // 左侧图标：松树 / 火狐盾形闪电
+  g.save();
+  g.translate(112, 128);
+  if (pne) {
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.moveTo(0, -76);
+    g.lineTo(40, -18);
+    g.lineTo(20, -18);
+    g.lineTo(54, 34);
+    g.lineTo(24, 34);
+    g.lineTo(64, 76);
+    g.lineTo(-64, 76);
+    g.lineTo(-24, 34);
+    g.lineTo(-54, 34);
+    g.lineTo(-20, -18);
+    g.lineTo(-40, -18);
+    g.closePath();
+    g.fill();
+    g.fillStyle = '#0a4b2c';
+    g.fillRect(-10, 74, 20, 22);
+  } else {
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.moveTo(0, -74);
+    g.lineTo(62, -52);
+    g.lineTo(62, 8);
+    g.quadraticCurveTo(62, 58, 0, 82);
+    g.quadraticCurveTo(-62, 58, -62, 8);
+    g.lineTo(-62, -52);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = '#a81822';
+    g.lineWidth = 8;
+    g.lineJoin = 'miter';
+    g.beginPath();
+    g.moveTo(-30, -42);
+    g.lineTo(-10, -8);
+    g.lineTo(0, -22);
+    g.lineTo(10, -8);
+    g.lineTo(30, -42);
+    g.lineTo(26, 14);
+    g.lineTo(0, 50);
+    g.lineTo(-26, 14);
+    g.closePath();
+    g.stroke();
+    g.fillStyle = '#ffd34d';
+    g.beginPath();
+    g.moveTo(4, 6);
+    g.lineTo(-14, 32);
+    g.lineTo(-1, 32);
+    g.lineTo(-6, 58);
+    g.lineTo(16, 26);
+    g.lineTo(3, 26);
+    g.closePath();
+    g.fill();
+  }
+  g.restore();
+
+  // 主题文字
+  g.save();
+  g.translate(608, 132);
+  g.transform(1, 0, -0.1, 1, 0, 0);
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = 'italic 900 104px "Arial Black", "PingFang SC", sans-serif';
+  g.lineJoin = 'round';
+  g.strokeStyle = pne ? '#063a22' : '#4a0c0c';
+  g.lineWidth = 16;
+  const label = pne ? 'PINES' : 'FOXES';
+  g.strokeText(label, 0, -34);
+  g.fillStyle = '#ffffff';
+  g.fillText(label, 0, -34);
+  g.font = 'italic 900 46px "Arial Black", "PingFang SC", sans-serif';
+  g.strokeStyle = pne ? '#063a22' : '#4a0c0c';
+  g.lineWidth = 8;
+  g.strokeText(pne ? 'NATION' : 'DEN', 0, 48);
+  g.fillStyle = accent;
+  g.fillText(pne ? 'NATION' : 'DEN', 0, 48);
+  g.restore();
+
+  // 顶部高光 + 底部压暗
+  const sheen = g.createLinearGradient(0, 0, 0, 256);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.16)');
+  sheen.addColorStop(0.35, 'rgba(255,255,255,0)');
+  sheen.addColorStop(1, 'rgba(0,0,0,0.26)');
+  g.fillStyle = sheen;
+  g.fillRect(0, 0, 1024, 256);
+  return toTexture(c, { aniso: 8 });
 }
 
 /* 用于 DOM 的队徽 SVG（返回字符串）：原创 PNE 松树徽 / FOX 火狐折线盾 */
